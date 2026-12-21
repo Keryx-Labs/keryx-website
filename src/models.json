@@ -1,0 +1,74 @@
+[
+  {
+    "name": "Kev 4B",
+    "task": "Agent decisions",
+    "memory": "8 GB",
+    "fee": "0.50 KRX",
+    "reward": "45%",
+    "quant": "Q8_0",
+    "flag": "--very-light"
+  },
+  {
+    "name": "GLiDE 9B",
+    "task": "Long documents",
+    "memory": "12 GB",
+    "fee": "1.00 KRX",
+    "reward": "60%",
+    "quant": "Q8_0",
+    "flag": "--light"
+  },
+  {
+    "name": "Gemma-4 26B A4B",
+    "task": "Fast reasoning",
+    "memory": "16 GB",
+    "fee": "1.50 KRX",
+    "reward": "75%",
+    "quant": "IQ4_XS",
+    "flag": "default"
+  },
+  {
+    "name": "Inkling 2 Mini",
+    "task": "Multi-pass reasoning",
+    "memory": "24 GB",
+    "fee": "2.00 KRX",
+    "reward": "85%",
+    "quant": "Q5_K",
+    "flag": "--high"
+  },
+  {
+    "name": "Qwen3.8 27B TURBO",
+    "task": "Code and long context",
+    "memory": "32 GB",
+    "fee": "2.50 KRX",
+    "reward": "95%",
+    "quant": "Q8_0",
+    "flag": "--very-high"
+  },
+  {
+    "name": "Ling 3.2 air",
+    "task": "Long-context analysis",
+    "memory": "80 GB",
+    "fee": "2.75 KRX",
+    "reward": "250%",
+    "quant": "IQ4_XS",
+    "flag": "--ultra"
+  },
+  {
+    "name": "GLM-5.3 Flash",
+    "task": "Complex agent workflows",
+    "memory": "96 GB",
+    "fee": "3.00 KRX",
+    "reward": "280%",
+    "quant": "IQ2_XXS",
+    "flag": "--very-ultra"
+  },
+  {
+    "name": "DeepSeek-V4.1 Flash",
+    "task": "Large-scale inference",
+    "memory": "141 GB",
+    "fee": "4.00 KRX",
+    "reward": "540%",
+    "quant": "IQ2_XXS",
+    "flag": "--max"
+  }
+]

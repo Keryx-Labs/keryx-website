@@ -1,0 +1,474 @@
+<div class="stage">
+  <div class="wrap hero">
+    <div class="visual" id="sculpture">
+      <div class="space">
+        <img src="assets/knot.webp" width="1402" height="1122" alt="" /><canvas
+          tabindex="0"
+          aria-label="Interactive 3D knot. Drag or use the arrow keys to rotate. Press Enter to send a pulse."
+        ></canvas>
+      </div>
+      <div class="controls">
+        <div class="hint">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+            <ellipse cx="12" cy="12" rx="10" ry="5" transform="rotate(-32 12 12)" />
+            <circle cx="12" cy="12" r="2" fill="currentColor" /></svg
+          >Drag to rotate
+        </div>
+        <button id="motion" title="Pause motion" aria-label="Pause motion">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 4h4v16H6zm8 0h4v16h-4z" /></svg>
+        </button>
+        <button id="expand" title="Expand 3D view" aria-label="Expand 3D view">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <path d="M9 4H4v5m11-5h5v5M4 15v5h5m6 0h5v-5" />
+          </svg>
+        </button>
+      </div>
+    </div>
+    <div class="intro">
+      <div class="eyebrow">
+        <span class="beacon"></span>Proof-of-Model <span class="slash">//</span> BlockDAG
+      </div>
+      <h1>KERYX</h1>
+      <div class="tagline">Verifiable On-Chain AI Inference</div>
+      <p>
+        Send an encrypted prompt to a network of GPU miners. Each node checks a sample of the model’s
+        computation.
+      </p>
+      <div class="actions">
+        <a class="btn primary" href="./infer/index.html"
+          ><svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.7"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path
+              d="M10 4c.9 6.3 2.2 7.7 8 9-5.8 1.1-7.1 2.7-8 9-1.1-6.3-2.3-7.9-8-9 5.7-1.3 6.9-2.7 8-9Z"
+              fill="currentColor"
+            />
+            <path d="M19 2v6m-3-3h6" /></svg
+          >Ask Keryx</a
+        ><a class="btn" href="./explorer/index.html"
+          ><svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.7"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5m-9 5v10M7.5 4.5l9 5" /></svg
+          >Live Explorer</a
+        >
+      </div>
+    </div>
+  </div>
+  <div class="wrap">
+    <div class="metrics">
+      <div>
+        <span
+          ><svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.7"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="m12 2 10 5-10 5L2 7zM2 12l10 5 10-5M2 17l10 5 10-5" /></svg
+          >DAA Score</span
+        ><strong data-stat="daa">—</strong> <small></small>
+      </div>
+      <div>
+        <span
+          ><svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.7"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M2 12h5l3-9 4.5 18 3-9H22" /></svg
+          >Network Hashrate</span
+        ><strong data-stat="hashrate">—</strong> <small>MH/s</small>
+      </div>
+      <div>
+        <span
+          ><svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.7"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <rect x="5" y="5" width="14" height="14" rx="3" />
+            <path d="M9 2v3m6-3v3m0 14v3m-6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3M9 9h6v6H9z" /></svg
+          >AI Inferences</span
+        ><strong data-stat="ai">—</strong> <small></small>
+      </div>
+      <div>
+        <span
+          ><svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.7"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <circle cx="12" cy="12" r="9" />
+            <path d="M10 8v8m5-8-4 4 4 4" /></svg
+          >Block Reward</span
+        ><strong data-stat="reward">—</strong> <small>KRX</small>
+      </div>
+    </div>
+    <div class="source" id="source" role="status"></div>
+  </div>
+</div>
+<div class="wrap">
+  <section id="protocol">
+    <div class="eyebrow">The protocol</div>
+    <h2>How it works</h2>
+    <div class="pair process">
+      <div class="steps">
+        <details name="process" open>
+          <summary><small>01</small>Request</summary>
+          <p>
+            Pick a model and submit an encrypted prompt. Only miners on the selected tier can read it.
+          </p>
+        </details>
+        <details name="process">
+          <summary><small>02</small>Inference</summary>
+          <p>
+            A miner runs the model on a GPU and encrypts the answer for you. The miner also commits to a
+            record of the computation.
+          </p>
+        </details>
+        <details name="process">
+          <summary><small>03</small>Audit</summary>
+          <p>
+            A later block selects random points in the computation. Each node checks the disclosed values
+            against the model weights.
+          </p>
+        </details>
+        <details name="process">
+          <summary><small>04</small>Settlement</summary>
+          <p>
+            The sealed answer stays on-chain. One of the miners that passed the audit receives the reward
+            once the result is final.
+          </p>
+        </details>
+      </div>
+      <div class="flow">
+        <div>
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.7"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path
+              d="M19 8V5a1 1 0 0 0-1.2-1L5 6.2A2.5 2.5 0 0 0 3 8.7V18a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1V9a1 1 0 0 0-1-1H3.2M21 12h-4a2 2 0 0 0 0 4h4"
+            />
+          </svg>
+          <div><b>AiRequest</b><span>Encrypted prompt</span></div>
+        </div>
+        <div>
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.7"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <rect x="5" y="5" width="14" height="14" rx="3" />
+            <path d="M9 2v3m6-3v3m0 14v3m-6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3M9 9h6v6H9z" />
+          </svg>
+          <div><b>AiResponse</b><span>Sealed response</span></div>
+        </div>
+        <div>
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.7"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="m6 16 5-10m2 0 5 10M8 18h8" />
+            <circle cx="12" cy="4" r="2.5" />
+            <circle cx="5" cy="18" r="2.5" />
+            <circle cx="19" cy="18" r="2.5" />
+          </svg>
+          <div><b>AiOpening</b><span>Computation audit</span></div>
+        </div>
+        <div>
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.7"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <circle cx="12" cy="12" r="9" />
+            <path d="M10 8v8m5-8-4 4 4 4" />
+          </svg>
+          <div><b>Settlement</b><span>Reward allocation</span></div>
+        </div>
+      </div>
+    </div>
+    <div class="console">
+      <div class="console-top">
+        <span><span class="beacon"></span> Inference example</span><button id="replay">Replay</button>
+      </div>
+      <div class="command"><b>$</b> <span id="prompt">How do nodes verify an answer?</span><i></i></div>
+      <div class="progress">
+        <span>Request encrypted</span><span>Model executed</span><span>Audit passed</span>
+      </div>
+      <div class="answer">
+        Nodes check a random sample of the computation against the model’s weights.
+      </div>
+    </div>
+  </section>
+  <section id="models">
+    <div class="eyebrow">Model directory</div>
+    <h2>Eight models, one network</h2>
+    <p>Choose a model by task and price. Each request also carries a 0.3 KRX network fee.</p>
+    <div class="scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>Model</th>
+            <th>Use case</th>
+            <th>VRAM</th>
+            <th>Min. fee</th>
+            <th>Tier reward</th>
+            <th>Quantization</th>
+            <th>Miner flag</th>
+          </tr>
+        </thead>
+        <tbody>
+          {{models}}
+        </tbody>
+      </table>
+    </div>
+    <div class="actions">
+      <a class="btn" href="./infer/index.html">Calculate request cost</a
+      ><a class="textlink" href="./whitepaper/index.html">Read the whitepaper</a>
+    </div>
+  </section>
+  <section id="pom" class="pair">
+    <div>
+      <div class="eyebrow">Network security</div>
+      <h2>Proof-of-Model</h2>
+      <p>
+        To mine a block, a GPU follows a sequence of reads through the model weights in memory. Every
+        node can replay those reads to verify that the miner holds the model.
+      </p>
+      <a class="textlink" href="./graph/index.html">Inspect the BlockDAG</a>
+    </div>
+    <div class="topics">
+      <details open id="verify">
+        <summary>How are answers checked?</summary>
+        <p>
+          Each miner commits to intermediate results before the network draws its audit sample. Nodes
+          check that sample using the published weights. The audit checks the computation, while the
+          accuracy of the answer still depends on the model.
+        </p>
+      </details>
+      <details id="problem">
+        <summary>Who can read a prompt?</summary>
+        <p>
+          Miners serving the chosen tier can decrypt the request. The public sees metadata such as the
+          model and fee. The response is encrypted for the requester.
+        </p>
+      </details>
+      <details id="market">
+        <summary>Can an agent use Keryx?</summary>
+        <p>
+          An agent can submit a request to the network and read the sealed result with its keys. Decision
+          models can return a structured verdict that the agent can process.
+        </p>
+      </details>
+      <details id="tech">
+        <summary>What runs underneath?</summary>
+        <p>
+          A Rust implementation of GHOSTDAG orders parallel blocks at a target rate of ten blocks per
+          second. Miners run GGUF models on GPUs and use the same weights to mine and serve requests.
+        </p>
+      </details>
+    </div>
+  </section>
+  <section id="tokenomics" class="pair">
+    <div>
+      <div class="eyebrow">Tokenomics</div>
+      <h2>Inside KRX</h2>
+      <p>
+        KRX pays for network transactions and inference. Standard transaction fees are burned. Each block
+        sets aside a share of its reward as a service bond for about 22 hours.
+      </p>
+      <a class="textlink" href="./emission/index.html">Emission schedule</a> &nbsp;
+      <a class="textlink" href="./distribution/index.html">Distribution</a>
+    </div>
+    <div class="breakdown">
+      <h3>Block reward split</h3>
+      <div class="split"></div>
+      <p>Miner allocation <b>75%</b></p>
+      <p>Service bond <b>20%</b></p>
+      <p>Research and development <b>5%</b></p>
+    </div>
+  </section>
+  <section id="roadmap">
+    <div class="eyebrow">Development</div>
+    <h2>Roadmap</h2>
+    <details>
+      <summary><small>Phase 1</small>Genesis — Completed</summary>
+      <ul>
+        <li>☑ Full Kaspa → Keryx rebrand (binary, ports, address prefix, genesis block)</li>
+        <li>☑ KeryxHash (KERYX_MATRIX_SALT + wave_mix)</li>
+        <li>☑ Inference commitment in every coinbase (format validation)</li>
+        <li>☑ TinyLlama-1.1B inference in miner (candle-transformers)</li>
+        <li>☑ Explorer + API (real-time, PostgreSQL indexed)</li>
+        <li>☑ Richlist, top miners on explorer</li>
+        <li>☑ Web wallet integration</li>
+      </ul>
+    </details>
+    <details>
+      <summary><small>Phase 2</small>Economy — Completed</summary>
+      <ul>
+        <li>☑ 20% escrow routing (CSV-locked, auto-claim in miner)</li>
+        <li>☑ AiRequest / AiResponse transactions</li>
+        <li>☑ P2P attack mitigations (autoban)</li>
+        <li>☑ Escrow hard-lock: consensus-enforced relative timelock on the bond</li>
+        <li>☑ Transaction fee burn (100% of fees destroyed)</li>
+        <li>☑ Minimum transaction fee: 0.3 KRX</li>
+      </ul>
+    </details>
+    <details>
+      <summary><small>Phase 3</small>Multi-Model Oracle — Deployed (DAA 15,550,000)</summary>
+      <ul>
+        <li>☑ Multi-model support: TinyLlama-1.1B, DeepSeek-R1-8B, DeepSeek-R1-32B, LLaMA-3.3-70B</li>
+        <li>☑ Per-model inference_reward minimums enforced at consensus level</li>
+        <li>☑ priority_fee separate from inference_reward (burned vs miner-paid)</li>
+        <li>
+          ☑ Token-count surcharge (0.05 KRX per 64-token increment), replaced by fixed per-model prices
+          at H14
+        </li>
+        <li>☑ Model capability announcement in coinbase extra_data (/ai:cap:)</li>
+        <li>
+          ☑ IPFS result storage: AiResponse stores CIDv0 instead of inline text (sealed answers travel
+          inline since H14)
+        </li>
+        <li>
+          ☑ model_id = the digest carried in the weight file&#x27;s IPFS CIDv0 (root of its chunked DAG)
+        </li>
+        <li>☑ IPFS for model weight distribution (miner downloads from Keryx IPFS gateway)</li>
+        <li>☑ CUDA inference support (candle-core, VRAM-aware multi-model placement)</li>
+      </ul>
+    </details>
+    <details>
+      <summary>
+        <small>Phase 4</small>Proof-of-Model &amp; Holder Economics — Deployed (DAA 37,780,000)
+      </summary>
+      <ul>
+        <li>
+          ☑ PoM: KeryxHash matrix-multiply replaced by a data-dependent walk over the resident model
+          weights (possession proof, one GPU = one tier)
+        </li>
+        <li>
+          ☑ Byte-exact deterministic verification via per-tier weight Merkle root R_T (pool-safe,
+          fork-proof)
+        </li>
+        <li>☑ Zero-copy: PoM walk shares the inference weights resident in VRAM (no second copy)</li>
+        <li>
+          ☑ Launch lineup: four tiers (Gemma-3-4B, Dolphin-3.0-8B, Qwen3-32B, LLaMA-3.3-70B), tier-reward
+          82/88/94/100%, delta burned
+        </li>
+        <li>
+          ☑ Holder-reward: miner cut scaled by KRX held relative to windowed production, delta burned
+        </li>
+        <li>☑ CUDA mining engine (PoM walk on a custom CUDA kernel)</li>
+        <li>
+          ☑ Five-tier lineup (H2 — DAA 38,951,445): Qwen3-1.7B, Gemma-3-4B, Dolphin-3.0-8B, Qwen3-32B,
+          LLaMA-3.3-70B Q2; tier-reward 68/76/84/92/100%
+        </li>
+        <li>
+          ☑ GGUF lineup and coin-age holder balance (H4 — DAA 54,766,000): new lineup up to
+          Kimi-Linear-48B; holder ratio on the coin-age effective balance, nine brackets up to 90 days
+        </li>
+        <li>
+          ☑ Hardened walk (H5 — DAA 59,009,037): every byte of each chunk load-bearing; parallel-block
+          cap (N=20)
+        </li>
+        <li>
+          ☑ Matrix walk and 9B–48B lineup (H6 — DAA 76,316,623): integer matrix walk; Qwen3.5-9B,
+          GLM-4-9B, Gemma-4-12B, Qwen3.6-27B, Kimi-Linear-48B, 8 GB tier-0 floor, tier-reward
+          60/70/80/90/100%; escrow delegation mandatory and bond timelock raised to 792,000 DAA
+        </li>
+        <li>
+          ☑ Full re-walk and reward vault (H8 — DAA 79,210,000): verification re-executes the whole walk
+          over 1 KiB weight tiles; inference rewards held in a keyless vault and minted to the winning
+          responder
+        </li>
+      </ul>
+    </details>
+    <details>
+      <summary><small>Phase 5</small>Scaling &amp; Sovereign Intelligence — In progress</summary>
+      <ul>
+        <li>
+          ☑ Stateful models with persistent memory: earlier exchanges travel with each request, so a
+          request can build on earlier answers
+        </li>
+        <li>
+          ☑ Network access: live web results fetched for a request and handed to the model, so answers
+          can use current data
+        </li>
+        <li>
+          ☑ Encrypted inference (H14 — DAA 121,985,000): the prompt sealed to the miners of its tier and
+          the answer sealed back to the requester; the chain keeps only the metadata
+        </li>
+        <li>
+          ☑ Verifiable inference (H15 — DAA 140,115,000): every answer commits to its computation trace
+          and is audited on-chain at random points against the model&#x27;s weights, without requiring
+          identical outputs across GPUs
+        </li>
+        <li>
+          ☐ The network is the model: a large model split into shards served by several miners, each
+          holding one slice resident in VRAM, so the network serves models no single card can hold
+        </li>
+      </ul>
+    </details>
+    <details>
+      <summary><small>Phase 6</small>The Cross-Chain Oracle</summary>
+      <ul>
+        <li>☐ Ethereum bridge: smart contract → AiRequest → Keryx → result → Ethereum callback</li>
+        <li>☐ Solana bridge (same pattern)</li>
+        <li>☐ On-chain agent demo: autonomous Ethereum agent calling Keryx for decisions</li>
+        <li>☐ Partnerships with AI agent projects and open-source model developers</li>
+        <li>
+          ☐ Model query API: submit a request and read its answer programmatically, so agents and
+          applications can use Keryx models without running a node
+        </li>
+        <li>☐ Wider market access: additional centralized and decentralized exchange listings</li>
+      </ul>
+    </details>
+  </section>
+</div>

@@ -1,0 +1,7 @@
+# Existing explorer permalinks on Apache / LiteSpeed.
+<IfModule mod_rewrite.c>
+RewriteEngine On
+RewriteRule ^blocks/([0-9a-fA-F]{64})/?$ /detail/index.html?block=$1 [R=302,L]
+RewriteRule ^tx/([0-9a-fA-F]{64})/?$ /detail/index.html?tx=$1 [R=302,L]
+RewriteRule ^address/(keryx(?:test)?:[a-zA-Z0-9]{12,120})/?$ /detail/index.html?address=$1 [R=302,L]
+</IfModule>

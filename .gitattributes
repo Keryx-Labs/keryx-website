@@ -1,0 +1,9 @@
+* text=auto eol=lf
+*.woff2 binary
+*.png binary
+*.jpg binary
+*.webp binary
+src/assets/coast.js linguist-generated=true
+src/assets/sample.js linguist-generated=true
+src/assets/snapshot.js linguist-generated=true
+src/assets/records.js linguist-generated=true

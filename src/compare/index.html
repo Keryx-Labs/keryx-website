@@ -1,0 +1,554 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex,nofollow" />
+    <title>Keryx Labs · Website refresh proposal</title>
+    <link rel="icon" href="../assets/icon.png" />
+    <style>
+      @font-face {
+        font-family: Inter;
+        src: url('../assets/inter.woff2') format('woff2');
+        font-weight: 100 900;
+        font-display: swap;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        color: #101916;
+        background: #f4f6f5;
+        font:
+          16px/1.53 Inter,
+          Arial,
+          sans-serif;
+      }
+      main {
+        width: min(92%, 1540px);
+        margin: auto;
+      }
+      header,
+      .row,
+      .switch,
+      nav,
+      figure figcaption {
+        display: flex;
+        align-items: center;
+      }
+      header,
+      .row,
+      figure figcaption {
+        justify-content: space-between;
+      }
+      header {
+        height: 86px;
+        border-bottom: 1px solid #cfd7d3;
+      }
+      .brand {
+        font-size: 23px;
+        font-weight: 650;
+        letter-spacing: -0.05em;
+      }
+      .brand span {
+        color: #4b625a;
+        font-size: 14px;
+        letter-spacing: 0;
+        font-weight: 450;
+        margin-left: 19px;
+        border-left: 1px solid #bccbc5;
+        padding-left: 19px;
+      }
+      nav {
+        gap: 26px;
+        font-size: 14px;
+      }
+      a {
+        color: inherit;
+        text-underline-offset: 4px;
+      }
+      .action {
+        display: inline-flex;
+        font-weight: 560;
+        text-decoration: none;
+        padding: 11px 20px;
+        background: #0a2b21;
+        color: white;
+        border-radius: 9px;
+      }
+      .action:hover {
+        background: #115b44;
+      }
+      h1 {
+        font-size: clamp(36px, 3.8vw, 60px);
+        letter-spacing: -0.065em;
+        font-weight: 570;
+        margin: 0;
+        line-height: 1.04;
+      }
+      .row {
+        margin: 42px 0 34px;
+        gap: 26px;
+        align-items: flex-end;
+        flex-wrap: wrap;
+      }
+      .switch {
+        border: 1px solid #cbd4d0;
+        border-radius: 10px;
+        padding: 4px;
+        gap: 3px;
+      }
+      button {
+        color: #42524b;
+        border: 0;
+        background: none;
+        font:
+          540 14px Inter,
+          Arial,
+          sans-serif;
+        padding: 9px 16px;
+        cursor: pointer;
+        border-radius: 6px;
+      }
+      button[aria-pressed='true'] {
+        background: white;
+        box-shadow: 0 1px 5px #0e302122;
+        color: #10271d;
+      }
+      .pair {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 26px;
+      }
+      figure {
+        margin: 0;
+      }
+      figcaption {
+        font-size: 16px;
+        font-weight: 560;
+        margin: 0 0 10px;
+        letter-spacing: -0.02em;
+      }
+      figcaption span {
+        font-size: 13px;
+        font-weight: 450;
+        color: #65736e;
+        letter-spacing: 0;
+      }
+      figure:last-child figcaption {
+        color: #056446;
+      }
+      img {
+        display: block;
+        width: 100%;
+        height: auto;
+        border-radius: 11px;
+        box-shadow: 0 5px 16px #132b200b;
+      }
+      [hidden] {
+        display: none;
+      }
+      .mobile {
+        max-width: 620px;
+        margin: auto;
+      }
+      .notes {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 4%;
+        margin: 42px 0 32px;
+        padding: 26px 0;
+        border-top: 1px solid #ccd6d1;
+        border-bottom: 1px solid #ccd6d1;
+      }
+      h2 {
+        font-weight: 600;
+        letter-spacing: -0.035em;
+        font-size: 19px;
+        margin: 0 0 8px;
+      }
+      p {
+        margin: 0;
+        color: #43554e;
+        font-size: 15px;
+        line-height: 1.65;
+      }
+      footer {
+        padding-bottom: 36px;
+        color: #51645c;
+        font-size: 13px;
+      }
+      @media (min-width: 761px) {
+        .pair:not(.mobile) img {
+          cursor: zoom-in;
+        }
+      }
+      @media (max-width: 760px) {
+        .pair:not(.mobile),
+        .notes {
+          grid-template-columns: 1fr;
+          gap: 24px;
+        }
+        .row {
+          margin: 32px 0 23px;
+        }
+        .brand span {
+          display: block;
+          border: none;
+          padding: 0;
+          margin: 3px 0;
+          font-size: 12px;
+        }
+        .brand {
+          font-size: 20px;
+        }
+        .action {
+          font-size: 13px;
+          padding: 10px 12px;
+        }
+        .notes {
+          margin: 30px 0 22px;
+        }
+        .mobile {
+          gap: 10px;
+        }
+        .mobile figcaption {
+          font-size: 14px;
+        }
+        .mobile figcaption span {
+          display: none;
+        }
+        nav:has(.action) > a:first-child {
+          display: none;
+        }
+      }
+      dialog {
+        padding: 0;
+        max-width: 94vw;
+        background: transparent;
+        border: 0;
+        overflow: visible;
+      }
+      dialog::backdrop {
+        background: #030d0ada;
+      }
+      dialog img {
+        max-height: 87vh;
+        object-fit: contain;
+        cursor: zoom-out;
+      }
+      dialog button {
+        position: absolute;
+        background: white;
+        right: 8px;
+        top: 8px;
+      }
+      @media print {
+        body {
+          background: white;
+        }
+        header {
+          height: 48px;
+        }
+        nav,
+        .switch {
+          display: none;
+        }
+        .row,
+        .notes {
+          margin: 20px 0;
+        }
+        .notes {
+          padding: 14px 0;
+        }
+        main {
+          width: 100%;
+        }
+        p {
+          font-size: 12px;
+        }
+        .mobile {
+          max-width: 36%;
+        }
+        h1 {
+          font-size: 32px;
+        }
+      }
+      .dag-preview {
+        margin: 40px 0;
+        display: grid;
+        grid-template-columns: 1fr 1.65fr;
+        align-items: center;
+        gap: 6%;
+        border-top: 1px solid #ccd6d1;
+        padding-top: 34px;
+      }
+      .dag-preview h2 {
+        font-size: clamp(23px, 2.1vw, 36px);
+        line-height: 1.12;
+        letter-spacing: -0.05em;
+      }
+      .dag-preview .action {
+        margin: 17px 0 0;
+        font-size: 14px;
+      }
+      .dag-preview img {
+        cursor: pointer;
+      }
+      @media (max-width: 720px) {
+        .dag-preview {
+          display: flex;
+          flex-direction: column;
+          gap: 24px;
+        }
+      }
+      @font-face {
+        font-family: 'JetBrains Mono';
+        src: url(../assets/mono.woff2) format('woff2');
+        font-weight: 100 800;
+        font-display: swap;
+      }
+      @media screen {
+        body {
+          background: #070a08;
+          color: #b9f0c5;
+        }
+        header,
+        .switch,
+        .notes,
+        .dag-preview {
+          border-color: #1c3423;
+        }
+        .brand {
+          display: flex;
+          align-items: center;
+        }
+        .brand img {
+          width: 128px;
+          border-radius: 0;
+          margin-left: -16px;
+        }
+        .brand span,
+        figcaption span,
+        p,
+        footer {
+          color: #82c791;
+        }
+        .brand span {
+          border-color: #35443a;
+        }
+        h1,
+        h2,
+        .action,
+        .switch button,
+        figcaption {
+          font-family: 'JetBrains Mono', monospace;
+          letter-spacing: -0.01em;
+        }
+        h1 {
+          font-size: clamp(28px, 3vw, 48px);
+          font-weight: 700;
+        }
+        h2 {
+          font-weight: 700;
+        }
+        button {
+          color: #6fd583;
+        }
+        button[aria-pressed='true'] {
+          color: #30ff67;
+          background: #0c381e;
+        }
+        .action {
+          background: #23d658;
+          color: #070a08;
+          font-size: 14px;
+        }
+        .action:hover {
+          background: #30ff67;
+        }
+        figure:last-child figcaption {
+          color: #30ff67;
+        }
+        figure img,
+        .dag-preview img {
+          outline: 1px solid #1c3423;
+        }
+        .dialog button,
+        dialog button {
+          background: #0c110d;
+          color: #30ff67;
+        }
+        @media (max-width: 760px) {
+          .brand span {
+            display: none;
+          }
+          .action {
+            font-size: 12px;
+          }
+          .brand img {
+            width: 105px;
+          }
+          h1 {
+            line-height: 1.2;
+          }
+          .pair.mobile {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+          }
+        }
+        @media (max-width: 450px) {
+          .mobile figcaption {
+            font-size: 12px;
+          }
+          .mobile figure {
+            min-width: 0;
+          }
+          header {
+            height: 68px;
+          }
+          .action {
+            padding: 10px 8px;
+            font-size: 11px;
+          }
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <div class="brand">
+          <a href="../index.html"><img src="../assets/keryx-logo-emerald.png" alt="Keryx Labs" /></a
+          ><span>Independent design proposal</span>
+        </div>
+        <nav>
+          <a href="https://keryx-labs.com/" target="_blank" rel="noopener noreferrer"
+            >Visit current site</a
+          ><a class="action" href="../index.html">Open 3D prototype</a>
+        </nav>
+      </header>
+      <div class="row">
+        <h1>A fresh look for Keryx</h1>
+        <div class="switch" role="group" aria-label="Compare layouts">
+          <button aria-pressed="true" data-view="desktop">Desktop</button
+          ><button aria-pressed="false" data-view="mobile">Mobile</button>
+        </div>
+      </div>
+      <div class="pair" id="desktop">
+        <figure>
+          <figcaption>Current homepage <span>keryx-labs.com</span></figcaption>
+          <img
+            src="actuel-desktop.png"
+            alt="Current desktop layout with centered text, four actions and a terminal"
+          />
+        </figure>
+        <figure>
+          <figcaption>Proposed homepage <span>Design concept</span></figcaption>
+          <img
+            src="new-desktop.png"
+            alt="Desktop concept with two primary actions, a green knot and four network metrics"
+          />
+        </figure>
+      </div>
+      <div class="pair mobile" id="mobile" hidden>
+        <figure>
+          <figcaption>Current homepage <span>Mobile</span></figcaption>
+          <img src="actuel-mobile.png" alt="Current homepage on mobile" />
+        </figure>
+        <figure>
+          <figcaption>Proposed homepage <span>Mobile</span></figcaption>
+          <img
+            src="new-mobile.png"
+            alt="Proposed mobile homepage with network data below the illustration"
+          />
+        </figure>
+      </div>
+      <div class="dag-preview">
+        <div>
+          <h2>Follow the BlockDAG in 3D</h2>
+          <p>
+            Rotate the graph and select a cube. The camera moves in to show its parents and children. The
+            diagram follows the same two-second update cycle as the original explorer.
+          </p>
+          <a class="action" href="../graph/index.html">Open 3D DAG</a>
+        </div>
+        <a href="../graph/index.html"
+          ><img
+            src="dag-preview.jpg"
+            alt="Preview of the Keryx DAG with green chain blocks and blue parallel blocks"
+        /></a>
+      </div>
+      <div class="dag-preview">
+        <div>
+          <h2>Explore the network on Earth</h2>
+          <p>
+            Rotate the globe, select a country or isolate connected nodes. The map uses approximate
+            locations from the official explorer.
+          </p>
+          <a class="action" href="../stats/index.html">Open network stats</a>
+        </div>
+        <a href="../stats/index.html"
+          ><img src="globe-preview.jpg" alt="Interactive Earth showing Keryx nodes"
+        /></a>
+      </div>
+      <div class="notes">
+        <div>
+          <h2>Familiar navigation</h2>
+          <p>
+            All nine pages stay in their original order. Each is one click away on desktop. On mobile,
+            one menu shows the same links.
+          </p>
+        </div>
+        <div>
+          <h2>Network activity up front</h2>
+          <p>
+            <a href="../explorer/index.html">Explorer</a> shows incoming blocks and transactions side by
+            side. Visitors can pause the feed to inspect a record.
+          </p>
+        </div>
+        <div>
+          <h2>A familiar identity</h2>
+          <p>
+            The official logo, green palette and JetBrains Mono headings carry through to the new pages.
+            The 3D scenes respect reduced motion settings.
+          </p>
+        </div>
+      </div>
+      <footer>
+        For review by the Keryx Labs team · Homepage captures from 21 December 2026. The prototype leaves
+        wallet access and transaction signing on the official site.
+      </footer>
+      <dialog aria-label="Enlarged preview"><button>Close</button><img alt="" /></dialog>
+    </main>
+    <script>
+      const tabs = document.querySelectorAll('[data-view]'),
+        modal = document.querySelector('dialog');
+      tabs.forEach(
+        (t) =>
+          (t.onclick = () =>
+            tabs.forEach((item) => {
+              item.setAttribute('aria-pressed', String(item === t));
+              document.getElementById(item.dataset.view).hidden = item !== t;
+            })),
+      );
+      document.querySelectorAll('figure img').forEach((img) => {
+        img.tabIndex = 0;
+        img.setAttribute('role', 'button');
+        img.onclick = () => {
+          modal.querySelector('img').src = img.src;
+          modal.querySelector('img').alt = img.alt;
+          modal.showModal();
+        };
+        img.onkeydown = (e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            img.click();
+          }
+        };
+      });
+      modal.onclick = () => modal.close();
+    </script>
+  </body>
+</html>

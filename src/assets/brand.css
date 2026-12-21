@@ -1,0 +1,659 @@
+/* Keryx Labs · V6. Keep palette names aligned with the public site. */
+:root {
+  --mx-bg: #070a08;
+  --mx-surface: #0c110d;
+  --mx-border: #1c2a20;
+  --mx-muted: #35443a;
+  --mx-dim: #4f9a60;
+  --mx-mid: #4ecb6a;
+  --mx-text: #6fd583;
+  --mx-green: #2ee358;
+  --mx-bright: #30ff67;
+  --mx-cta: #23d658;
+  --mx-fill: #0a6a34;
+  --mx-error: #e05252;
+  --bg: var(--mx-bg);
+  --card: var(--mx-surface);
+  --fg: #b9f0c5;
+  --grey: #82c791;
+  --green: var(--mx-bright);
+  --border: var(--mx-border);
+  --line: 1px solid var(--border);
+  --mono: 'JetBrains Mono', 'Fira Code', monospace;
+  --sans: Inter, system-ui, sans-serif;
+}
+@media screen {
+  body {
+    font-family: var(--mono);
+    font-size: 15px;
+    color: var(--mx-text);
+  }
+  ::selection {
+    background: var(--mx-fill);
+    color: #fff;
+  }
+  p,
+  li,
+  .note,
+  .record,
+  article {
+    font-family: var(--sans);
+  }
+  p,
+  .pageHero p {
+    font-weight: 360;
+    line-height: 1.75;
+    color: var(--grey);
+  }
+  h1,
+  h2,
+  h3,
+  h4,
+  table,
+  article code,
+  .options,
+  .btn,
+  summary,
+  .filters,
+  .kpis {
+    font-family: var(--mono);
+  }
+  h2,
+  h3,
+  h4,
+  main summary {
+    color: var(--fg);
+    font-weight: 700;
+    letter-spacing: -0.01em;
+  }
+  h2 {
+    font-size: clamp(1.75rem, 3vw, 2.7rem);
+    line-height: 1.25;
+  }
+  h3 {
+    font-size: 1.16rem;
+    line-height: 1.4;
+  }
+  h4 {
+    letter-spacing: 0.055em;
+    text-transform: uppercase;
+    font-size: 0.86rem;
+  }
+  .reviewbar {
+    background: #0b160f;
+    color: var(--grey);
+    font: 400 12px/1.5 var(--sans);
+  }
+  .reviewbar a {
+    color: var(--mx-green);
+  }
+  header {
+    background: #070a08ed;
+    border-bottom: 1px solid var(--mx-border);
+  }
+  .bar {
+    height: 74px;
+    width: min(89%, 1280px);
+    gap: clamp(22px, 3vw, 60px);
+  }
+  .brand img {
+    width: 128px;
+    height: auto;
+    display: block;
+  }
+  header .brand {
+    margin-left: -17px;
+  }
+  #nav {
+    font: 400 clamp(13px, 1.05vw, 15px)/1.5 var(--mono);
+    letter-spacing: 0.02em;
+    color: var(--mx-dim);
+  }
+  #nav a {
+    color: var(--mx-text);
+  }
+  #nav a:hover,
+  #nav a[aria-current] {
+    color: var(--green);
+    text-shadow: 0 0 15px #30ff6745;
+  }
+  #nav a:after {
+    height: 1px;
+    bottom: -13px;
+    box-shadow: 0 0 8px #2ee35888;
+  }
+  #nav.open {
+    background: var(--bg);
+  }
+  .stage {
+    background:
+      radial-gradient(ellipse at 74% 40%, #0a6a342e, transparent 50%),
+      radial-gradient(ellipse at 25% 35%, #2ee3580a, transparent 44%);
+  }
+  .stage:before {
+    background-image:
+      linear-gradient(to right, #30ff6709 1px, transparent 1px),
+      linear-gradient(to bottom, #30ff6709 1px, transparent 1px);
+    background-size: 50px 50px;
+    mask-image: linear-gradient(180deg, #0009, #000b 65%, transparent);
+  }
+  .eyebrow {
+    font-size: 0.74rem;
+    letter-spacing: 0.18em;
+    color: var(--mx-mid);
+    font-weight: 500;
+  }
+  .beacon {
+    background: var(--green);
+    box-shadow: 0 0 11px #30ff67a6;
+  }
+  .intro .eyebrow {
+    gap: 12px;
+  }
+  .slash {
+    color: var(--mx-dim);
+  }
+  .hero {
+    min-height: clamp(500px, 43vw, 626px);
+  }
+  .intro {
+    padding: 42px 0;
+  }
+  .intro h1 {
+    font-size: clamp(5rem, 10vw, 9.5rem);
+    line-height: 0.98;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    margin: 23px 0 17px -0.032em;
+    width: max-content;
+    background: linear-gradient(180deg, #dcffe3 1%, #9effb4 35%, #30ff67 70%, #0fb944);
+    background-clip: text;
+    -webkit-background-clip: text;
+    color: transparent;
+    filter: drop-shadow(0 0 28px #23d65825);
+  }
+  .tagline {
+    text-transform: uppercase;
+    letter-spacing: 0.2em;
+    font-size: clamp(0.85rem, 1.23vw, 1.13rem);
+    font-weight: 550;
+    color: var(--mx-bright);
+    line-height: 1.55;
+  }
+  .intro p {
+    font: 350 clamp(1.02rem, 1.26vw, 1.12rem)/1.8 var(--sans);
+    color: var(--grey);
+    max-width: 26em;
+    margin: 23px 0 0;
+    letter-spacing: normal;
+  }
+  .intro .actions {
+    margin-top: 30px;
+  }
+  .btn {
+    color: var(--mx-text);
+    font-size: 0.85rem;
+    font-weight: 560;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    border: 1px solid #22442c;
+    background: #08140c;
+    border-radius: 8px;
+    min-height: 48px;
+  }
+  .btn:hover {
+    background: #0e2414;
+  }
+  .primary {
+    color: #031006;
+    background: var(--mx-cta);
+    border-color: transparent;
+  }
+  .primary:hover {
+    color: #031006;
+    background: var(--mx-bright);
+  }
+  .visual .controls {
+    left: auto;
+    bottom: 4%;
+    right: 7%;
+    transform: none;
+  }
+  .visual img {
+    filter: hue-rotate(2deg);
+  }
+  .metrics {
+    background: linear-gradient(125deg, #0d170f, #0a100b);
+    border: 1px solid var(--mx-border);
+    border-radius: 12px;
+    padding: 24px 0;
+  }
+  .metrics > div,
+  [data-page='explorer'] .metrics > div {
+    padding-inline: 10%;
+  }
+  .metrics span,
+  .highlights span,
+  .kpis span {
+    font: 500 clamp(11px, 0.88vw, 13px)/1.45 var(--mono);
+    letter-spacing: 0.085em;
+    text-transform: uppercase;
+    color: var(--mx-text);
+  }
+  .metrics svg {
+    width: 17px;
+    height: 17px;
+  }
+  .metrics strong {
+    font: 700 clamp(1.2rem, 1.84vw, 1.75rem)/1.2 var(--mono);
+    letter-spacing: -0.035em;
+    color: var(--green);
+  }
+  .metrics small {
+    font-size: 0.87rem;
+    color: var(--mx-mid);
+    margin: 0;
+  }
+  .foot .brand {
+    margin-left: -22px;
+  }
+  .foot a:not(.brand) {
+    font-size: 0.82rem;
+  }
+  footer {
+    background: var(--bg);
+  }
+  .textlink {
+    font-size: 0.88rem;
+  }
+  .pageHero h1,
+  .summary h1,
+  .dagTitle h1 {
+    font-size: clamp(1.65rem, 2.75vw, 2.7rem);
+    font-weight: 800;
+    line-height: 1.2;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--mx-bright);
+    text-shadow: 0 0 25px #30ff671e;
+  }
+  .dagTitle em {
+    font-weight: 800;
+    color: var(--fg);
+  }
+  .pageHero p {
+    max-width: 34em;
+  }
+  .panel,
+  .highlights,
+  .console,
+  #observatory {
+    border-radius: 12px;
+  }
+  .inner .panel {
+    background:
+      radial-gradient(530px circle at var(--x, -800px) var(--y, -800px), #17452032, transparent 96%),
+      var(--card);
+  }
+  .panel h3,
+  .feedTitle h3 {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font: 650 clamp(0.87rem, 1.18vw, 1.08rem)/1.5 var(--mono);
+    text-transform: uppercase;
+    letter-spacing: 0.09em;
+    color: var(--mx-text);
+  }
+  .panel h3:before,
+  .feedTitle h3:before {
+    content: '';
+    border-block: 4px solid transparent;
+    border-left: 6px solid var(--mx-green);
+  }
+  .highlights b,
+  .kpis b,
+  #geoCounts b {
+    font-weight: 650;
+    color: var(--green);
+  }
+  .highlights b,
+  .kpis b {
+    font-size: clamp(1rem, 1.38vw, 1.2rem);
+  }
+  table,
+  td a {
+    font-size: 0.85rem;
+  }
+  th {
+    font-size: 0.795rem;
+    color: var(--mx-mid);
+  }
+  td {
+    color: var(--mx-text);
+  }
+  td a {
+    color: var(--mx-bright);
+  }
+  input,
+  select {
+    font-size: 0.9rem;
+    border-color: var(--mx-muted);
+  }
+  input::placeholder {
+    color: #80ad8a;
+  }
+  .options button,
+  .filters button,
+  #depth button {
+    font-size: 13px;
+    border-radius: 5px;
+  }
+  .options [aria-pressed='true'],
+  .filters [aria-pressed='true'],
+  #depth [aria-pressed='true'],
+  .hud [aria-pressed='true'] {
+    background: #0c381e;
+    box-shadow: inset 0 0 0 1px var(--mx-fill);
+    color: var(--green);
+  }
+  .options {
+    color: var(--mx-text);
+  }
+  #chart path[stroke-width='2'] {
+    filter: drop-shadow(0 0 4px #30ff6766);
+  }
+  #chart text {
+    fill: var(--mx-dim);
+    font-size: 12px;
+  }
+  .barTrack i,
+  .histogram i {
+    background: linear-gradient(100deg, var(--mx-fill), var(--mx-green));
+  }
+  .kpis {
+    gap: 15px 24px;
+  }
+  .summary h1 {
+    letter-spacing: 0.09em;
+  }
+  #geoCounts div:first-child span:before {
+    background: var(--green);
+    box-shadow: 0 0 10px var(--mx-green);
+  }
+  #geoCounts div + div b {
+    color: #8acbff;
+  }
+  #geoCounts span,
+  .summary p,
+  .jump a,
+  .netName,
+  .choose,
+  .dagLegend span,
+  #dagFooter,
+  .controls span {
+    color: var(--grey);
+  }
+  .jump a:hover {
+    color: var(--green);
+  }
+  #dagFooter b {
+    color: var(--fg);
+  }
+  .dagLegend span:first-child:before,
+  .cubeMini {
+    background: linear-gradient(130deg, #d9ffdd, #23d658 55%, #0a6a34);
+  }
+  #observatory,
+  .dagTools {
+    border-color: var(--mx-border);
+    background: var(--card);
+  }
+  #freeze,
+  .listLive .btn,
+  .head .btn {
+    min-height: 36px;
+    font-size: 12px;
+    letter-spacing: 0.04em;
+  }
+  .feedPair .panel {
+    padding-inline: 16px;
+  }
+  .feedPair :is(td, th),
+  .feedPair td a {
+    font-size: clamp(11px, 0.87vw, 13px);
+  }
+  article {
+    color: #a7d6b1;
+  }
+  article h1,
+  article h2,
+  article h3 {
+    font-family: var(--mono);
+    letter-spacing: -0.025em;
+    line-height: 1.3;
+  }
+  article h1 {
+    font-size: clamp(1.5rem, 2.6vw, 2.4rem);
+  }
+  article h2 {
+    font-size: clamp(1.2rem, 2vw, 1.65rem);
+  }
+  article h3 {
+    font-size: 1.12rem;
+  }
+  article p {
+    color: #a7d6b1;
+    font-weight: 400;
+  }
+  aside a {
+    font-size: 13px;
+  }
+  #focusBlock h3 {
+    font-size: 1rem;
+  }
+  @media (min-width: 981px) and (max-width: 1150px) {
+    .bar {
+      width: 94%;
+      gap: 16px;
+    }
+    .brand img {
+      width: 110px;
+    }
+    #nav {
+      font-size: 12.5px;
+      gap: 8px;
+    }
+  }
+  @media (max-width: 980px) {
+    .bar {
+      width: 90%;
+      height: 68px;
+    }
+    .brand img {
+      width: 110px;
+    }
+    #nav {
+      font-size: 15px;
+    }
+    #nav a[aria-current]:after {
+      background: var(--green);
+    }
+    .intro .btn {
+      padding-inline: 14px;
+      font-size: 0.76rem;
+    }
+    .intro .eyebrow {
+      font-size: 0.69rem;
+    }
+    .intro p {
+      max-width: 23em;
+    }
+    .metrics span {
+      letter-spacing: 0.04em;
+      gap: 6px;
+    }
+    .metrics > div,
+    [data-page='explorer'] .metrics > div {
+      padding-inline: 7%;
+    }
+    .metrics strong {
+      font-size: 1.12rem;
+    }
+    .metrics small {
+      font-size: 0.73rem;
+    }
+    .summary h1 {
+      letter-spacing: 0.055em;
+    }
+    .foot {
+      gap: 18px;
+    }
+  }
+  @media (max-width: 760px) {
+    .intro {
+      padding: 36px 0 0;
+    }
+    .intro h1 {
+      font-size: clamp(4.5rem, 24vw, 7.5rem);
+      margin-block: 17px 12px;
+    }
+    .intro .eyebrow {
+      font-size: clamp(10px, 2.62vw, 12px);
+      letter-spacing: 0.12em;
+      gap: 9px;
+    }
+    .tagline {
+      font-size: clamp(0.68rem, 3.15vw, 0.91rem);
+      letter-spacing: 0.14em;
+    }
+    .intro p {
+      font-size: 1rem;
+      margin-top: 16px;
+      max-width: 30em;
+      line-height: 1.65;
+    }
+    .intro .actions {
+      margin-top: 21px;
+    }
+    .intro .btn {
+      min-height: 45px;
+      padding-inline: 14px;
+      font-size: clamp(11px, 3.05vw, 13px);
+      letter-spacing: 0.055em;
+    }
+    .intro .btn svg {
+      width: 17px;
+      height: 17px;
+    }
+    .visual .controls {
+      right: 50%;
+      bottom: -27px;
+      transform: translateX(50%);
+    }
+    .visual.expanded .controls {
+      bottom: 20px;
+    }
+    .metrics {
+      row-gap: 19px;
+      padding-block: 19px;
+    }
+    .metrics span {
+      font-size: 10px;
+    }
+    .pageHero h1,
+    .dagTitle h1,
+    .summary h1 {
+      font-size: clamp(1.32rem, 5.6vw, 2rem);
+      letter-spacing: 0.07em;
+    }
+    .dagTitle h1 {
+      letter-spacing: 0.04em;
+    }
+    .pageHero p {
+      font-size: 1rem;
+    }
+    .stats .options button {
+      padding-inline: 7px;
+    }
+    .panel h3 {
+      font-size: 0.9rem;
+    }
+    .world .summary p {
+      margin-bottom: 8px;
+    }
+    .stats .note {
+      font-size: 0.8rem;
+    }
+    .jump {
+      font-size: 0.825rem;
+    }
+    .foot a:not(.brand) {
+      font-size: 0.76rem;
+    }
+    main summary {
+      font-size: 1rem;
+    }
+    .panel .textlink {
+      font-size: 0.8rem;
+    }
+    #dagFooter b,
+    #dagFooter {
+      font-size: 12px;
+    }
+    #search .btn {
+      font-size: 0;
+      min-height: 46px;
+    }
+    #search input {
+      font-size: 0.82rem;
+    }
+  }
+  @media (max-width: 390px) {
+    .filters button {
+      font-size: 12px;
+      padding-inline: 7px;
+    }
+    .metrics svg {
+      display: none;
+    }
+    .metrics strong {
+      font-size: 1rem;
+    }
+    .metrics span {
+      letter-spacing: 0;
+    }
+    .reviewbar {
+      font-size: 11px;
+      gap: 10px;
+    }
+    .intro .btn {
+      padding-inline: 11px;
+      gap: 6px;
+    }
+    .tagline {
+      letter-spacing: 0.093em;
+    }
+    .dagTitle .textlink {
+      font-size: 12px;
+    }
+  }
+}
+#search button {
+  flex: none;
+}
+@media (max-width: 520px) {
+  #search input::placeholder {
+    font-size: 0.72rem;
+  }
+}
+@media (max-width: 390px) {
+  #search input::placeholder {
+    font-size: 0.65rem;
+  }
+}
+@media (max-width: 980px) {
+  #menu {
+    margin-right: 0;
+  }
+}

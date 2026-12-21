@@ -1,0 +1,8 @@
+dist
+artifacts
+src/assets/*-LICENSE.txt
+src/assets/coast.js
+src/assets/snapshot.js
+src/assets/sample.js
+src/assets/records.js
+src/pages/whitepaper.html
