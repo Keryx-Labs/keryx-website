@@ -1,0 +1,124 @@
+<div class="wrap inner">
+  <div class="pageHero">
+    <div>
+      <div class="eyebrow">Keryx mainnet</div>
+      <h1>Network explorer</h1>
+      <p>Search the Keryx BlockDAG or follow recent blocks and transactions.</p>
+    </div>
+    <a class="art goDag" href="../graph/index.html"
+      ><canvas class="object" aria-hidden="true"></canvas><span>Explore 3D DAG</span></a
+    ><button class="stopArt" title="Pause animation" aria-label="Pause animation">
+      <svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 4h4v16H6zm8 0h4v16h-4z" /></svg>
+    </button>
+  </div>
+  <div role="status" id="status"></div>
+  <form id="search">
+    <input
+      aria-label="Block hash, transaction ID or address"
+      placeholder="Hash, transaction ID or address"
+      required
+      maxlength="140"
+    /><button class="btn primary">
+      <svg
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.7"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+      >
+        <circle cx="10.5" cy="10.5" r="7" />
+        <path d="M16 16l5 5" /></svg
+      >Search
+    </button>
+  </form>
+  <div role="alert" id="error"></div>
+  <div class="listLive">
+    <span id="streamLabel"></span><span id="lastTick"></span
+    ><button class="btn" id="hold">Pause feed</button>
+  </div>
+  <div class="metrics">
+    <div>
+      <span
+        ><svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.7"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="m12 2 10 5-10 5L2 7zM2 12l10 5 10-5M2 17l10 5 10-5" /></svg
+        >DAA Score</span
+      ><strong data-stat="daa">—</strong> <small></small>
+    </div>
+    <div>
+      <span
+        ><svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.7"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M2 12h5l3-9 4.5 18 3-9H22" /></svg
+        >Network Hashrate</span
+      ><strong data-stat="hashrate">—</strong> <small>MH/s</small>
+    </div>
+    <div>
+      <span
+        ><svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.7"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <rect x="5" y="5" width="14" height="14" rx="3" />
+          <path d="M9 2v3m6-3v3m0 14v3m-6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3M9 9h6v6H9z" /></svg
+        >AI Inferences</span
+      ><strong data-stat="ai">—</strong> <small></small>
+    </div>
+    <div>
+      <span
+        ><svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.7"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <circle cx="12" cy="12" r="9" />
+          <path d="M10 8v8m5-8-4 4 4 4" /></svg
+        >Block Reward</span
+      ><strong data-stat="reward">—</strong> <small>KRX</small>
+    </div>
+  </div>
+  <div class="source" id="source" role="status"></div>
+  <div class="feedPair">
+    <div class="panel">
+      <div class="head">
+        <h3>Latest blocks</h3>
+        <a class="textlink" href="../blocks/index.html">All blocks</a>
+      </div>
+      <div id="blocks">Loading…</div>
+    </div>
+    <div class="panel">
+      <div class="head"><h3>Latest transactions</h3></div>
+      <div id="transactions">Loading…</div>
+    </div>
+  </div>
+  <div id="supply"></div>
+  <noscript
+    >Please enable JavaScript or visit the
+    <a href="https://keryx-labs.com/explorer">original service</a>.</noscript
+  >
+</div>

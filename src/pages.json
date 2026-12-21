@@ -1,0 +1,72 @@
+{
+  "home": {
+    "nav": "Home",
+    "title": "Verifiable AI on-chain",
+    "description": "Explore encrypted AI inference, Proof-of-Model mining and the Keryx BlockDAG.",
+    "scripts": ["sculpture"]
+  },
+  "explorer": {
+    "nav": "Explorer",
+    "title": "Network explorer",
+    "description": "Search the Keryx BlockDAG or follow recent blocks and transactions.",
+    "scripts": ["optics", "records", "stream", "exhibits", "network"],
+    "original": true
+  },
+  "graph": {
+    "nav": "DAG",
+    "title": "BlockDAG inspector",
+    "description": "Drag to pan, scroll to zoom and select a block to see its connections.",
+    "scripts": ["optics", "records", "stream", "dag"],
+    "original": true
+  },
+  "wallet": {
+    "nav": "Wallet",
+    "title": "Wallet",
+    "description": "Access the Keryx web wallet and official wallet software.",
+    "scripts": ["optics", "exhibits"]
+  },
+  "infer": {
+    "nav": "AI Inference",
+    "title": "AI inference",
+    "description": "Compare model fees and access Keryx Chat.",
+    "scripts": ["optics", "exhibits"]
+  },
+  "stats": {
+    "nav": "Stats",
+    "title": "Network stats",
+    "description": "Track the computing power behind Keryx.",
+    "scripts": ["optics", "records", "network", "coast", "sample", "globe", "stats"],
+    "original": true
+  },
+  "emission": {
+    "nav": "Emission",
+    "title": "KRX emission",
+    "description": "Gross issuance before burns. The rate halves every 48 months, then settles at 0.00000001 KRX per block after the main phase.",
+    "scripts": ["optics", "records", "exhibits", "network"],
+    "original": true
+  },
+  "distribution": {
+    "nav": "Distribution",
+    "title": "KRX distribution",
+    "description": "Explore balances by address, ranked by unspent outputs. Shares use the total mined supply.",
+    "scripts": ["optics", "records", "exhibits", "network"],
+    "original": true
+  },
+  "whitepaper": {
+    "nav": "Whitepaper",
+    "title": "Whitepaper",
+    "description": "Keryx protocol design, consensus, inference and economics.",
+    "scripts": ["optics", "exhibits"]
+  },
+  "blocks": {
+    "title": "Blocks",
+    "description": "Browse recent blocks in the order reported by the network.",
+    "scripts": ["optics", "records", "stream", "exhibits", "network"],
+    "original": true
+  },
+  "detail": {
+    "title": "Network record",
+    "description": "Look up a block, transaction or address.",
+    "scripts": ["optics", "records", "exhibits", "network"]
+  }
+}

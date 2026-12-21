@@ -1,0 +1,91 @@
+<div class="dagPage">
+  <div class="dagTitle">
+    <h1>BlockDAG <em>3D</em></h1>
+    <a
+      class="textlink"
+      data-original="graph"
+      target="_blank"
+      rel="noopener"
+      href="https://keryx-labs.com/graph"
+      >Official DAG</a
+    >
+  </div>
+  <div id="observatory">
+    <div class="dagTools">
+      <div class="identity">
+        <span class="connection" id="sync" role="status">Connecting</span
+        ><span class="netName">Keryx mainnet</span>
+      </div>
+      <div class="choose">
+        <span>Depth</span>
+        <div id="depth" role="group" aria-label="Block depth">
+          <button aria-pressed="false">40</button><button aria-pressed="true">80</button
+          ><button aria-pressed="false">120</button><button aria-pressed="false">200</button>
+        </div>
+      </div>
+      <button id="freeze" class="btn">
+        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 4h4v16H6zm8 0h4v16h-4z" /></svg
+        ><span>Pause</span>
+      </button>
+    </div>
+    <div class="viewport">
+      <canvas
+        id="cosmos"
+        tabindex="0"
+        aria-label="3D block graph. Drag to rotate, Shift and drag to pan. Use the arrow keys to browse blocks, Enter to inspect, plus or minus to zoom and Escape to close."
+      ></canvas>
+      <div class="dagLegend"><span>Chain</span><span>Parallel</span><span>New</span></div>
+      <div class="tipdata"><small>DAA TIP</small><strong id="tip">—</strong></div>
+      <div id="notice" role="status"></div>
+      <div class="hud">
+        <button id="mode" title="Switch to pan" aria-label="Switch to pan" aria-pressed="false">
+          <svg viewBox="0 0 24 24">
+            <path d="M12 2v20M2 12h20M9 5l3-3 3 3M5 9l-3 3 3 3M9 19l3 3 3-3M19 9l3 3-3 3" />
+          </svg>
+        </button>
+        <button id="plus" title="Zoom in" aria-label="Zoom in">+</button>
+        <button id="minus" title="Zoom out" aria-label="Zoom out">−</button>
+        <button id="reset" title="Fit graph" aria-label="Fit graph">
+          <svg viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="7" />
+            <path d="M12 1v5m0 12v5M1 12h5m12 0h5" />
+          </svg>
+        </button>
+        <button id="expandGraph" title="Full screen" aria-label="Full screen">
+          <svg viewBox="0 0 24 24"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m6 0h5v-5" /></svg>
+        </button>
+      </div>
+      <div class="guide">
+        <span class="desktopGuide">Drag to rotate · Scroll to zoom · Click a block to inspect</span
+        ><span class="phoneGuide">Drag · Pinch · Tap a block</span>
+      </div>
+      <div id="hoverInfo" hidden></div>
+      <aside id="focusBlock" hidden>
+        <div class="focusHead">
+          <h3>Block details</h3>
+          <button aria-label="Close block details" id="closeInfo">×</button>
+        </div>
+        <div id="blockBody"></div>
+      </aside>
+    </div>
+    <div id="dagFooter">
+      <div><b id="num">—</b> blocks</div>
+      <div><b id="chains">—</b> chain</div>
+      <div><b id="others">—</b> parallel</div>
+      <div><b id="edges">—</b> links</div>
+      <span id="lastRead"></span>
+    </div>
+  </div>
+  <div class="feedTitle">
+    <h3>Block stream</h3>
+    <span id="streamLabel"></span>
+  </div>
+  <div id="stream"></div>
+  <p class="note">
+    Each cube represents a block. Lines connect it to its parents within the selected depth. The stream
+    can report arrivals before their links appear in the graph.
+  </p>
+  <noscript
+    >Enable JavaScript or visit the <a href="https://keryx-labs.com/graph">official DAG</a>.</noscript
+  >
+</div>

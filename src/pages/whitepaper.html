@@ -1,0 +1,952 @@
+<div class="wrap inner"><div class="pageHero"><div><div class="eyebrow">Research</div><h1>Whitepaper</h1><p>Version 1.7 — December 2026</p>
+</div><div class="art"><canvas class="object" aria-hidden="true"></canvas></div><button class="stopArt" title="Pause animation" aria-label="Pause animation"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 4h4v16H6zm8 0h4v16h-4z"/></svg></button></div><button class="btn" id="print"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h8l5 5v13H5V3zM14 3v6h5M9 13h6m-6 4h5"/></svg>Print / Save PDF</button><div class="reader"><aside><h3>Contents</h3><a href="#abstract">Abstract</a><a href="#1-introduction">1. Introduction</a><a href="#2-use-cases">2. Use Cases</a><a href="#3-background-the-ghostdag-protocol">3. Background: The GHOSTDAG Protocol</a><a href="#4-proof-of-work-proof-of-model">4. Proof of Work: Proof-of-Model</a><a href="#5-proof-of-model-possession-as-consensus">5. Proof-of-Model: Possession as Consensus</a><a href="#6-economic-model">6. Economic Model</a><a href="#7-network-architecture">7. Network Architecture</a><a href="#8-security-analysis">8. Security Analysis</a><a href="#9-roadmap">9. Roadmap</a><a href="#10-conclusion">10. Conclusion</a><a href="#appendix-a-key-constants">Appendix A — Key Constants</a><a href="#appendix-b-wavemix-reference-implementation-c">Appendix B — wave_mix Reference Implementation (C)</a><a href="#appendix-c-ai-transaction-payload-binary-formats">Appendix C — AI Transaction Payload Binary Formats</a><a href="#appendix-d-mining-pool-integration">Appendix D — Mining Pool Integration</a></aside><article><h1 id="keryx-a-blockdag-protocol-for-proof-of-model-mining-and-uncensored-ai-inference">Keryx: A BlockDAG Protocol for Proof-of-Model Mining and Uncensored AI Inference</h1>
+<p><strong>Version 1.7 — December 2026</strong></p>
+
+<p><em>keryx-labs.com</em></p>
+
+<hr/>
+<h2 id="abstract">Abstract</h2>
+
+<p>We propose Keryx, a high-throughput BlockDAG protocol whose proof-of-work <em>is</em> model possession. Miners do not hash over an arbitrary working set — they hash over the weights of an open language model they must actually hold in GPU memory. A GPU that does not carry the weights cannot produce a valid block.</p>
+
+<p>The core mechanism, <strong>Proof-of-Model (PoM)</strong>, is a memory-hard proof-of-work whose data-dependent reads land inside the model weights, and since H15 inside a per-tier context pad the GPU must also hold. Every block header commits to the final state of a possession walk over those weights, and the block body carries a proof that any node re-verifies byte-exactly. Possession is therefore established at the consensus level, without a trusted party, a committee, or an attestation service. One GPU holds one model tier, and the tier a card can prove scales with its VRAM.</p>
+
+<p>The network runs at 10 blocks per second via the GHOSTDAG protocol. The native currency KRX pays miners for proven possession, pays them again for serving inference to users, and is burned on every fee — a closed loop around scarce, provably held AI capacity.</p>
+
+<p><strong>Every inference is encrypted end to end.</strong> Since the encrypted-inference hardfork (H14), the prompt is sealed to the miners of the requested tier and the answer travels inline on-chain, sealed back to the requester: the public chain carries only ciphertext, and only the parties to the request can read it.</p>
+
+<p><strong>Every answer is audited.</strong> Since the verifiable-inference hardfork (H15), each answer commits to the computation that produced it, and consensus audits it: the responder must open randomly drawn points of that computation, which every node checks against the model's pinned weights. An answer that was not computed by the declared model on the sealed prompt fails its audit: a skipped or invalid opening is a strike, on the same escalating ladder as an unserved assignment.</p>
+
+<p>Per-model minimum prices are enforced by consensus, and a <strong>service bond</strong> — collateral routed from the block subsidy and locked by a relative timelock — is burned by strikes, escalating to suspension, when a miner fails to serve its assignments or fails an audit.</p>
+
+<hr/>
+<h2 id="1-introduction">1. Introduction</h2>
+
+<p>The dominant paradigm for AI access in 2026 is centralization. A handful of companies control the models, the inference endpoints, and the content policies. An autonomous agent running on a smart contract cannot call GPT without trusting a private API gateway. A user in a jurisdiction deemed undesirable may find their access silently revoked. The compute exists everywhere; the permission does not.</p>
+
+<p>Keryx's premise is simple: <strong>make the model weights the thing miners compete over</strong>. A GPU cannot win a Keryx block by hashing an arbitrary buffer; it wins by walking the weights of a real open model it holds in VRAM, and by proving that walk to every other node. Mining capacity and inference capacity become the same scarce resource, measured in the same units.</p>
+
+<p>The consequence is that the network's inference capacity is not a promise — it is a <em>lower bound</em> readable from the chain. Every block tells you its producer had a specific model's exact weights at hand at a specific moment. A miner who proves a tier and then fails to serve it is struck, burns escrow, and is suspended if it keeps failing.</p>
+
+<p>This is not an off-chain oracle. There is no multisig committee, no reputation score, no centralized aggregator, and no attestation service to trust.</p>
+
+<blockquote>
+<p><em>"Intelligence is the message. Keryx is the messenger."</em></p>
+
+</blockquote>
+<hr/>
+<h2 id="2-use-cases">2. Use Cases</h2>
+
+<h3 id="21-autonomous-on-chain-agents">2.1 Autonomous On-Chain Agents</h3>
+<p><strong>Every AI agent on Solana and Ethereum is, today, fully centralized.</strong> The transactions are on-chain — but the intelligence behind them is not. The moment an agent has to reason, interpret language, or make a judgment call, it reaches off-chain to a Web2 API: OpenAI, Anthropic, some hosted endpoint. A single company can throttle it, censor it, log every prompt, or revoke the key. The "autonomous on-chain agent" is only autonomous until that API call.</p>
+
+<p>This is a structural gap, not an implementation detail. Smart contracts on Ethereum, Solana, or any EVM-compatible chain are deterministic by design — they cannot reason, interpret language, or decide. So the decision-making is outsourced, and with it go the trust assumptions, the censorship surface, and the single point of failure.</p>
+
+<p>Keryx closes the gap. An agent broadcasts an <code>AiRequest</code> on-chain; a miner executes the inference; the result comes back as an on-chain <code>AiResponse</code> — no HTTP call, no API key, no corporate gateway. The serving miner has proven, at the consensus level, that they hold the model they answered with, and they forfeit collateral if they refuse to answer or fail the audit of their answer. The agent treats <em>capacity, availability and correctness</em> as on-chain facts rather than vendor promises (§8.2). The chain is the oracle.</p>
+
+<p>This is the missing primitive for truly autonomous agents: a trustless, permissionless, economically-enforced AI call.</p>
+
+<h3 id="22-uncensored-knowledge-access">2.2 Uncensored Knowledge Access</h3>
+<p>The dominant LLM providers apply content filters that vary by jurisdiction, topic, and business interest. Legal research, medical questions, political analysis, and security topics are routinely refused, redacted, or distorted depending on who is asking and from where.</p>
+
+<p>Keryx miners run open-weight models with no content policy enforced at the protocol level. The network has no operator who can receive a compliance order. There is no account to suspend. A query submitted to Keryx is served by the miners currently proving the requested model — a global, rotating set of independent operators with no shared policy. The reference miner and keryx-labs.com refuse sexual content involving minors.</p>
+
+<p>This does not mean Keryx is designed for harmful use. It means the network cannot discriminate: a nurse asking about drug interactions, a journalist researching extremist rhetoric, and a lawyer analyzing case law all get the same neutral treatment.</p>
+
+<h3 id="23-encrypted-inference-live-since-h14-daa-121985000">2.3 Encrypted Inference <em>(live since H14 — DAA 121,985,000)</em></h3>
+<p>Every <code>AiRequest</code> is sealed end to end. The requester encrypts the prompt to the cohort of the requested tier — the miners eligible to serve it — and each responder encrypts its answer back to the requester. Nobody else can read either direction: nodes, explorers and archival operators only ever see ciphertext. Plaintext requests are rejected by consensus.</p>
+
+<p>What the protocol needs stays public: the model, the price, the fee and which miners answered. The service bond therefore keeps working unchanged — every node can still tell whether a request was answered, without being able to read the question or the answer. The scheme is specified in §5.5.</p>
+
+<hr/>
+<h2 id="3-background-the-ghostdag-protocol">3. Background: The GHOSTDAG Protocol</h2>
+
+<p>Keryx inherits its consensus layer from <a href="https://kaspa.org">Kaspa</a>, which implements the GHOSTDAG protocol — a generalization of Nakamoto consensus to directed acyclic graphs (BlockDAGs).</p>
+
+<h3 id="31-blockdag-vs-blockchain">3.1 BlockDAG vs Blockchain</h3>
+<p>In a traditional blockchain, blocks that are mined simultaneously create forks, and all but one are orphaned. This limits throughput because a higher block rate increases the orphan rate, which encourages mining pool centralization.</p>
+
+<p>GHOSTDAG resolves this by allowing all blocks to coexist in the DAG. Rather than discarding parallel blocks, the protocol orders them using the <strong>k-cluster</strong> concept: given a parameter <em>k</em>, the DAG is partitioned into a "blue" set (honest, well-connected blocks) and a "red" set (blocks outside the <em>k</em>-anticone of the blue set). The linear chain extracted from the blue set is the canonical ordering.</p>
+
+<h3 id="32-keryx-network-parameters">3.2 Keryx Network Parameters</h3>
+<div><table><thead><tr><th>Parameter</th><th>Value</th></tr>
+</thead><tbody><tr><td>Block rate (BPS)</td><td>10 blocks/second</td></tr>
+<tr><td>Target block time</td><td>100 ms</td></tr>
+<tr><td>GHOSTDAG k</td><td>124</td></tr>
+<tr><td>Max block parents</td><td>16</td></tr>
+<tr><td>Merge depth</td><td>36,000 blocks (~1 hour)</td></tr>
+<tr><td>Finality depth</td><td>432,000 blocks (~12 hours)</td></tr>
+<tr><td>Pruning depth</td><td>1,080,000 blocks (~30 hours)</td></tr>
+</tbody></table></div>
+<p>At 10 BPS, the network produces 864,000 blocks per day. The high block rate allows AI inference tasks to be submitted, executed and included on-chain within seconds rather than minutes.</p>
+
+<hr/>
+<h2 id="4-proof-of-work-proof-of-model">4. Proof of Work: Proof-of-Model</h2>
+
+<p>Since DAA 37,780,000 the Keryx proof-of-work is <strong>Proof-of-Model</strong>: mining is a walk over the weights of the model the GPU holds, so a valid block is itself evidence of possession. The chain was secured from genesis to that hardfork by KeryxHash, a kHeavyHash variant summarized in §4.3.</p>
+
+<h3 id="41-proof-of-model-hardfork-daa-37780000">4.1 Proof-of-Model (Hardfork — DAA 37,780,000)</h3>
+<p>At DAA score 37,780,000 (mainnet 2026-06-26 18:00 UTC) the genesis-era hash KeryxHash (§4.3) is replaced by <strong>Proof-of-Model (PoM)</strong>. The motivation is structural: under KeryxHash a miner could hash without ever loading a model, satisfying the inference requirement on a separate, low-end device or even on CPU. PoM closes that gap by making the proof-of-work itself depend on the model weights.</p>
+
+<p><strong>The weights are the scratchpad.</strong> PoM keeps the memory-hard philosophy of kHeavyHash but swaps the per-block 64×64 random matrix for the miner's resident model. The PoW becomes a data-dependent <em>walk</em> over the quantized weight tensors: each step reads weights at a location derived from what the walk has read so far, and the next location follows from the result (§5.2 describes the current walk). Because the next read depends on the value just read, the walk cannot be precomputed and cannot be served from a partial copy — a miner missing even a fraction of the weights from GPU memory is forced to fetch them across the PCIe bus and falls far behind. Possession of the <em>entire</em> tier's weights in VRAM is therefore the only competitive configuration.</p>
+
+<p><strong>Hardening.</strong> The walk has been strengthened several times since launch. The H5 hardfork (DAA 59,009,037 — 2026-07-24) made every byte of each chunk load-bearing and order-dependent, and bundled a <strong>parallel-block cap</strong> (at most 20 blocks per selected parent are counted in the DAA score and paid by the coinbase; the surplus is demoted to the non-DAA mergeset), a difficulty reset for the relaunch, and two follow-up seed-salt gates (DAA 59,027,921 and 59,170,000) that invalidate blocks produced by earlier binaries. H6 (DAA 76,316,623) moved the walk onto integer matrix products and brought a five-tier lineup (tier 3 moved to Qwen3.8-27B at H14) that H18 (DAA 171,205,000) replaced with eight tiers; H8 (DAA 79,210,000) moved it onto 1 KiB weight tiles and made the verifier re-execute the whole walk; H15 added the context pad and fed the walk state into the tile address (§5.2).</p>
+
+<p><strong>One GPU = one tier.</strong> The tier a miner mines is the largest model it can hold resident. Since H18 an 8 GB card walks Kev-4B; a 12 GB card walks GLiDE-9B; a 16 GB card walks Gemma-4-26B-A4B; a 24 GB card walks Inkling-2-Mini; a 32 GB card walks Qwen3.8-27B TURBO; an 80 GB card walks Ling-3.2-air; a 96 GB card walks GLM-5.3-Flash; a 141 GB card walks DeepSeek-V4.1-Flash. This is enforced, not declared: the block's PoM proof carries every weight tile the walk read, each with a Merkle range proof against a per-tier weight root <code>R_T</code> published in the consensus parameters, and the node re-executes the whole walk. The verification is <strong>integer-only, byte-exact and fully deterministic</strong> — there is no floating-point tolerance involved — so it is pool-safe and fork-proof: a node validates a PoM block from the block itself (header and PoM proof) and the tier's consensus parameters alone, with no trust in the producer.</p>
+
+<p><strong>Scope.</strong> PoM operates at the consensus level and settles one question completely: <em>which model this GPU holds</em>. The answer is byte-exact, re-derivable by every node from the block alone, and independent of anything the miner asserts.</p>
+
+<h3 id="42-hardware-targets">4.2 Hardware Targets</h3>
+<p>PoM ties the proof-of-work directly to the model weights: the weight walk runs on a custom CUDA kernel and inference runs on llama.cpp's CUDA backend, loaded in-process, over the same resident weights. The reference Keryx miner therefore requires an <strong>NVIDIA GPU (SM 7.5+, driver ≥ 595)</strong>. Which tier a card mines is set purely by its VRAM, not by its architecture.</p>
+
+<p><strong>GPU compatibility since H18 (DAA 171,205,000):</strong></p>
+
+<div><table><thead><tr><th>Hardware (VRAM)</th><th>Highest tier it can mine</th><th>The one model it mines <em>and</em> serves</th></tr>
+</thead><tbody><tr><td>NVIDIA 141 GB</td><td>tier 7</td><td>DeepSeek-V4.1-Flash (IQ2_XXS)</td></tr>
+<tr><td>NVIDIA 96 GB</td><td>tier 6</td><td>GLM-5.3-Flash (IQ2_XXS)</td></tr>
+<tr><td>NVIDIA 80 GB</td><td>tier 5</td><td>Ling-3.2-air (IQ4_XS)</td></tr>
+<tr><td>NVIDIA 32 GB</td><td>tier 4</td><td>Qwen3.8-27B TURBO (Q8_0)</td></tr>
+<tr><td>NVIDIA 24 GB</td><td>tier 3</td><td>Inkling-2-Mini (Q5_K)</td></tr>
+<tr><td>NVIDIA 16 GB</td><td>tier 2</td><td>Gemma-4-26B-A4B (IQ4_XS)</td></tr>
+<tr><td>NVIDIA 12 GB</td><td>tier 1</td><td>GLiDE-9B (Q8_0), decision model</td></tr>
+<tr><td>NVIDIA 8 GB</td><td>tier 0</td><td>Kev-4B (Q8_0), decision model</td></tr>
+</tbody></table></div>
+<p>From H6 to H18 the lineup had five tiers: Qwen3.5-9B (8 GB), GLM-4-9B (12 GB), Gemma-4-12B (16 GB), Qwen3.6-27B then Qwen3.8-27B (24 GB) and Kimi-Linear-48B (32 GB).</p>
+
+<p>There are <strong>eight model tiers</strong> (0 → 7) since H18, and under PoM <strong>a GPU is bound to exactly one of them at a time</strong>: it holds a single model's weights resident, and both mines that model's proof-of-work and answers that model's inference requests. It does <strong>not</strong> serve a range of smaller models — one card, one model. A larger card <em>may</em> choose to load a lower tier instead, but it then mines and earns at that lower tier; coverage of all eight models across the network comes from <em>different</em> miners on different tiers, never from one card serving several. The highest tier a card can compete in is the largest model whose weights fit in its VRAM — from Kev-4B (tier 0) on an 8 GB card up to DeepSeek-V4.1-Flash (tier 7) on a 141 GB card, which also keeps the model's n-gram tables in system RAM. Architecture is not the gating factor: any NVIDIA GPU at SM 7.5+ (Turing onward) can run any tier its VRAM holds — the weights are read as quantized GGUF, so there is no higher floating-point compute floor. The heavier the tier, the larger the share of the block reward, through the tier-reward modifier (Section 6).</p>
+
+<h3 id="43-before-pom-keryxhash">4.3 Before PoM: KeryxHash</h3>
+<p>From genesis to DAA 37,780,000, Keryx mined with <strong>KeryxHash</strong>, a variant of Kaspa's kHeavyHash: a 64×64 matrix derived from the block header by XoShiRo256++, multiplied with the hash nibbles, then hashed with cSHAKE256. Keryx made three changes: a 32-byte domain salt XORed into the PRNG seed so matrices differ from Kaspa's, a 4-round ARX mixing step (<code>wave_mix</code>, Appendix B) before the final cSHAKE256, and two salt rotations, at DAA 17,275,000 and 21,932,751. KeryxHash never touched a model, which is the gap PoM closed.</p>
+
+<hr/>
+<h2 id="5-proof-of-model-possession-as-consensus">5. Proof-of-Model: Possession as Consensus</h2>
+
+<p>PoM is the layer that turns GPU mining into a measurable claim about AI capacity. It replaced the earlier optimistic-inference design.</p>
+
+<h3 id="51-design-principles">5.1 Design Principles</h3>
+<p><strong>Possession, not promises.</strong> The scarce resource a miner must demonstrate is the model itself, resident in GPU memory. Nothing about this relies on the miner's honesty: the proof is re-verified byte-exactly by every node.</p>
+
+<p><strong>One GPU, one tier.</strong> The largest model a card can prove scales with its VRAM. A 141 GB tier cannot be faked by a card that cannot hold it, and holding it costs the miner real hardware.</p>
+
+<p><strong>Enforce what is enforceable.</strong> Possession, service and, since H15, the computation behind each answer are decidable from data every node already holds, so all three are enforced by consensus rather than by reputation or arbitration.</p>
+
+<p><strong>Failure is priced, not trusted.</strong> A miner who proves a tier and fails to serve it, or fails the audit of an answer, loses collateral and, on repetition, is suspended. No human arbitration, no reputation score.</p>
+
+<h3 id="52-the-possession-walk">5.2 The Possession Walk</h3>
+<p>Each mining attempt performs a data-dependent walk of <strong>256 steps</strong>. Every step reads a 1 KiB tile (32 consecutive 32-byte chunks) whose address is derived from the previous tile and the current walk state, and multiplies the walk's 32×32 integer state by it. The read sequence cannot be predicted, precomputed, or replaced by a compact summary — the walk must touch the real weight file, in place, in VRAM.</p>
+
+<p>The block header commits to the walk's final state:</p>
+
+<pre><code>header.pom_final_state = fold64(state_root(S_K))
+</code></pre>
+<p>The block body carries a <code>PomProof</code> holding every weight tile the walk read, each with its Merkle range proof to the tier's root; steps that land in the context pad carry no tile. Verification re-executes the entire walk and checks:</p>
+
+<ol>
+<li><span>▸</span><span>Every weight tile resolves, at the offset the walk derived, to the pinned root <code>R_T</code> of the declared tier.</span></li>
+
+<li><span>▸</span><span>The final state derived by the re-walk equals <code>header.pom_final_state</code>, and its PoW value meets the target.</span></li>
+
+</ol>
+<p>A miner who does not hold the weights cannot produce the tiles the walk demands; a miner who holds a <em>different</em> model fails the root check. Every step is re-executed, so there is no sampling.</p>
+
+<p>The tensor root <code>R_T</code> is derived from the model file itself, so verification is byte-level: it is not a hash of a filename or a signed attestation, it is a statement about the bytes on the miner's card.</p>
+
+<p><strong>Context pad (PoM v5, since H15).</strong> Holding the weights is not enough to serve long prompts: inference also needs working memory for the context. Since H15 the walk also reads a <strong>context pad</strong>, a per-tier block of pseudo-random tiles derived from the tier's model and weight root, sized per tier to the memory a full context needs; the verifier recomputes the pad tiles itself. Since H18 every tier is held to a 32,768-token context. A card that holds the weights but not the memory to run them on a full context cannot complete the walk at a competitive rate.</p>
+
+<h3 id="53-the-service-bond">5.3 The Service Bond</h3>
+<p>Possession alone would let a miner hold weights and never answer anyone. The service bond closes that gap.</p>
+
+<h4 id="bond-creation">Bond creation</h4>
+<p>Every block announces an <code>escrow_pubkey</code> in its coinbase, and the node routes <strong>20 % of the block subsidy</strong> (<code>ESCROW_RATE_BPS = 2000</code>) to a CSV-locked bond output under that key. The split of each merged blue block's subsidy is, schematically:</p>
+
+<pre><code>per merged blue block:
+  [fees]   → burn address       (100 % of transaction fees)
+  [miner]  → miner payout SPK   (75 % of block subsidy, before the tier and holder modifiers)
+  [bond]   → CSV-locked SPK     (20 % of block subsidy)
+  [R&amp;D]    → protocol treasury  (5 % of block subsidy, aggregated in one output per coinbase)
+</code></pre>
+<p>The relative timelock is <strong>792,000 DAA (~22 h)</strong> since H6 (36,000 DAA before). Until it expires the output cannot be spent by anyone, the miner included. Since H6 the escrow key is mandatory: a coinbase must carry both the key and a delegation certificate signed by the payout key, or the block is invalid.</p>
+
+<h4 id="assignment-and-strikes">Assignment and strikes</h4>
+<p>Requests are assigned to a cohort of miners that have proven the required tier within <strong>3,000 DAA (~5 min)</strong> of the assignment seed.</p>
+
+<p>Before H15, every cohort member got at least <strong>3,000 DAA (~5 min)</strong> to see and serve the request, plus a per-token allowance at the tier's generation floor. Since H15 the window is measured on the request itself: <strong>150 DAA</strong> for propagation, plus the work of the request (its prompt length and the tokens it generates, at a per-tier rate), plus the requests already queued ahead of it at that member. An answer past its deadline is struck as a miss and earns no reward; it is still audited. A member is excused for silence on a prompt that may exceed the tier's context floor, unless the prompt is shown to fit.</p>
+
+<p>A miner who is assigned a request and does not serve it takes a <strong>strike</strong>. Penalties escalate on <em>consecutive</em> strikes:</p>
+
+<div><table><thead><tr><th>Consecutive strike</th><th>Consequence</th></tr>
+</thead><tbody><tr><td>1st</td><td><strong>5 bond outputs burned</strong>, one per block (<code>STRIKE_1_BURN_CLAIMS</code>)</td></tr>
+<tr><td>2nd</td><td><strong>All burnable escrow burned</strong> (<code>SlashAllPending</code>)</td></tr>
+<tr><td>3rd</td><td><strong>24 h suspension</strong> (<code>SERVICE_SUSPENSION_DAA = 864,000</code>), plus any escrow accumulated since the 2nd strike</td></tr>
+</tbody></table></div>
+<p><em>Burnable escrow</em> is the part of a miner's still-locked bond that the service ledger can still burn.</p>
+
+<p>Two rules keep this from punishing ordinary operational trouble.</p>
+
+<p><strong>At most one service strike per hour.</strong> Taking a strike makes a miner immune to further strikes for silence for <strong>36,000 DAA (~1 h)</strong> (<code>SERVICE_STRIKE_INTERVAL_DAA</code>).</p>
+
+<p>This matters because the number of requests a miner is assigned is not under their control. Without the cap, a burst of traffic arriving while a rig reboots would spend all three strikes in seconds, and suspension would be a function of how busy the network happened to be rather than of the miner's conduct.</p>
+
+<p>With the cap, the escalation is a clock rather than a counter: <strong>misses alone cannot bring a miner to suspension in less than two hours.</strong> Being offline or leaving audits unanswered still gets you there — but only if it lasts.</p>
+
+<p>Since H16 the cap covers audits too: a missing or invalid audit opening (§5.6) climbs the same ladder as silence, under the same hourly limit, and a single request can strike a given miner at most once.</p>
+
+<p><strong>Serving resets the counter.</strong> A single served assignment sets consecutive strikes back to zero. Since H15, for an audited response the reset happens when its opening is accepted, not when the response lands: an answer only counts as served once it has passed its audit. Penalties escalate only along an unbroken run of misses, so an honest miner's occasional miss never accumulates toward suspension no matter how many times it happens over the months.</p>
+
+<p><strong>Audit failures</strong> (since H15, one ladder since H16). A missing or invalid opening is a strike on the ladder above, and an answer on an audited tier that carries no trace commitment does not count as served. Either way the miner is removed from the reward draw of that request.</p>
+
+<p>A suspended miner's blocks remain <strong>valid and merged</strong> — they are simply paid nothing: the miner cut is burned for the duration. Rejecting a suspended producer's block would strand the honest miner who merged it, so the protocol punishes the payout, never the block.</p>
+
+<p>Suspension is applied finality-deep, so it is immune to reorgs.</p>
+
+<h4 id="identity-and-probation">Identity and probation</h4>
+<p>Strikes, suspensions and standing follow the <strong>payout address</strong>, not the hot escrow key. A miner can rotate their escrow key freely — for operational reasons, or because it lives on a mining rig — without touching their record.</p>
+
+<p>That leaves one obvious evasion: a miner carrying strikes simply mines to a fresh payout address and starts clean. Probation prices that move.</p>
+
+<p>An identity is <em>in standing</em> only once it has been sighted at or before a lagged anchor <strong>504,000 DAA (~14 h)</strong> behind the current view. Until then it is on probation, and a probationary identity <strong>earns the floor tier rate whatever tier it proves</strong>:</p>
+
+<div><table><thead><tr><th></th><th>Tier proven</th><th>Rate paid</th></tr>
+</thead><tbody><tr><td>In standing</td><td>4 (Qwen3.8-27B TURBO)</td><td>95 %</td></tr>
+<tr><td>On probation</td><td>4 (Qwen3.8-27B TURBO)</td><td><strong>45 %</strong> — the tier-0 rate</td></tr>
+<tr><td>In standing</td><td>7 (DeepSeek-V4.1-Flash)</td><td>540 %</td></tr>
+<tr><td>On probation</td><td>7 (DeepSeek-V4.1-Flash)</td><td><strong>45 %</strong> — the tier-0 rate</td></tr>
+</tbody></table></div>
+<p>The rotation therefore costs up to half of the miner cut for 14 hours on tiers 0 to 4, and on tiers 5 to 7 the whole reserve bonus plus 55 % of the base cut, on every block, regardless of the hardware behind it (before H18 the tier-0 rate was 60 %). Absorbing a strike is cheaper than starting over, which is exactly the ordering the protocol wants. The unpaid amount goes where any tier shortfall goes: burned before H18, into the tier reserve since (§6.5).</p>
+
+<p>The lag is not an arbitrary delay: it is finality plus the ledger horizon, so every event the evaluation reads is finality-flushed on every node long before any view that reads it. Standing is therefore a pure function of reorg-immune data — identical live, on catch-up, and on refold. A node re-deriving history from scratch computes the same probation status as one that watched it happen.</p>
+
+<h3 id="54-ai-transactions">5.4 AI Transactions</h3>
+<p>Two transaction types identified by subnetwork ID, with per-model reward minimums enforced at the consensus level, activated at <strong>DAA 15,550,000</strong>. The encrypted-inference hardfork (<strong>H14, DAA 121,985,000</strong>) sealed both directions, carried answers inline and set a fixed minimum price per model. The verifiable-inference hardfork (<strong>H15, DAA 140,115,000</strong>) added a third type, the <code>AiOpening</code> (subnetwork <code>0x06</code>, §5.6).</p>
+
+<h4 id="airequest-subnetwork-0x03">AiRequest (subnetwork 0x03)</h4>
+<pre><code>Binary payload layout (52 bytes minimum):
+  [model_id:          32 bytes] — digest of the target model's IPFS CIDv0
+  [max_tokens:         4 bytes LE] — maximum tokens to generate (cap: 4,096; 0 for decision requests since H18)
+  [inference_reward:   8 bytes LE] — sompi paid to the winning responder (see below)
+  [priority_fee:       8 bytes LE] — sompi burned as network fee (min 0.3 KRX)
+  [prompt:            variable] — a sealed envelope (§5.5) since H14; UTF-8 text before
+Max size: 65,536 bytes since H14 (4,096 bytes before)
+</code></pre>
+<p>The transaction carries <strong>two distinct economic flows</strong>:</p>
+
+<ul>
+<li><span>▸</span><span><strong><code>inference_reward</code></strong> — locked in <code>output[1]</code>, worth at least <code>inference_reward</code>. Since H8 this output is a keyless vault (<code>OP_RETURN "aivault"</code>) that nobody can spend: once the winning answer is finality-deep, a coinbase mints the reward to the winner's payout address, and if no one wins the vaulted amount stays burned. Before H15 the winner was the first accepted responder; since H15 it is <strong>drawn</strong> among the cohort members whose answers are credited within the request's draw window and pass their audit, seeded by the chain block that closes that window, so being first no longer pays more than answering correctly. Since H14 consensus enforces a <strong>fixed minimum price per model</strong>, whatever the length of the answer.</span></li>
+
+<li><span>▸</span><span><strong><code>priority_fee</code></strong> — the transaction's own fee must be at least this amount; all fees are burned. Minimum 0.3 KRX.</span></li>
+
+</ul>
+<p><strong>Per-model <code>inference_reward</code> prices</strong> (H18 lineup):</p>
+
+<div><table><thead><tr><th>Tier</th><th>Model</th><th>Price since H18</th></tr>
+</thead><tbody><tr><td>0</td><td>Kev-4B (decision)</td><td>0.5 KRX</td></tr>
+<tr><td>1</td><td>GLiDE-9B (decision)</td><td>1.0 KRX</td></tr>
+<tr><td>2</td><td>Gemma-4-26B-A4B</td><td>1.5 KRX</td></tr>
+<tr><td>3</td><td>Inkling-2-Mini</td><td>2.0 KRX</td></tr>
+<tr><td>4</td><td>Qwen3.8-27B TURBO</td><td>2.5 KRX</td></tr>
+<tr><td>5</td><td>Ling-3.2-air</td><td>2.75 KRX</td></tr>
+<tr><td>6</td><td>GLM-5.3-Flash</td><td>3.0 KRX</td></tr>
+<tr><td>7</td><td>DeepSeek-V4.1-Flash</td><td>4.0 KRX</td></tr>
+</tbody></table></div>
+<p>From H14 to H18 the five-tier lineup was priced 0.5 / 1.0 / 1.5 / 2.0 / 2.5 KRX (Qwen3.5-9B, GLM-4-9B, Gemma-4-12B, Qwen3.8-27B, Kimi-Linear-48B), and 1.0 to 4.0 KRX before H14. A model that leaves the lineup keeps a price no request can meet.</p>
+
+<p>A request costs at least its model's price plus the 0.3 KRX <code>priority_fee</code>, whatever its length; <code>max_tokens</code> only bounds the answer. Before H14 the floor was <code>base[model] + ⌈max_tokens / 64⌉ × 0.05 KRX</code>.</p>
+
+<h4 id="decision-requests-since-h18">Decision requests (since H18)</h4>
+<p>Tiers 0 and 1 (Kev-4B and GLiDE-9B) answer <strong>decisions</strong> rather than free text. The sealed prompt is a typed question over a stated situation — a choice among labelled options, or a score — with <code>max_tokens</code> = 0. The model answers without generating: the decision is read from its output over the options, so the answer is fast and bounded, and it is audited like any other answer, through an opening that proves the decision against the model's weights. This is the shape an autonomous agent needs: a decision it can act on, computed by a model the chain has verified.</p>
+
+<p>The <code>model_id</code> is the 32-byte digest carried in the IPFS CIDv0 of the model's weight file, the root of its chunked IPFS DAG, not a hash of the raw file bytes. Consensus pins each tier's <code>model_id</code> together with the tensor root <code>R_T</code> that the possession walk proves (§5.2), so the on-chain request, the IPFS-hosted weights and the miner's proof all name the identical artefact.</p>
+
+<h4 id="capability-announcement">Capability Announcement</h4>
+<p>Miners declare their loaded models in every coinbase <code>extra_data</code>:</p>
+
+<pre><code>/ai:cap:&lt;model_id_hex64_1&gt;,&lt;model_id_hex64_2&gt;,...
+</code></pre>
+<p>Eligibility for assignment, and with it the exposure to strikes, comes from the tier the miner has proven in its own recent blocks (§5.3), not from what it declares.</p>
+
+<h4 id="airesponse-subnetwork-0x04">AiResponse (subnetwork 0x04)</h4>
+<pre><code>Binary payload layout:
+  [request_hash:       32 bytes] — transaction id of the AiRequest (since H8)
+  [challenge_window_end: 8 bytes LE] — legacy field, not read by consensus
+  [response_ipfs_cid:  34 bytes] — CIDv0 multihash: [0x12, 0x20, sha2-256_digest]; since H14, set by the miner to the sha2-256 of the sealed body, not checked by consensus
+  [response_length:     4 bytes LE] — answer length reported by the miner, not checked by consensus
+  --- V2 (service-bond era) ---
+  [responder_escrow_pubkey: 32 bytes] — x-only key the responder is bonded under
+  [schnorr_signature:       64 bytes] — over the 78-byte head and any extension
+  --- private body (since H14) ---
+  [ext_kind: 1 = 0x80] [ext_len: 4 bytes LE] [body: ext_len ≤ 48 KiB (32 KiB before H15)] — the answer, sealed to the requester
+  --- trace commitment (since H15) ---
+  [ext_kind: 1 = 0x81] [ext_len: 4 bytes LE = 73] [trace_root: 32] [n_prompt: 4 LE] [n_pos: 4 LE] [stage: 1] [tokens_root: 32]
+</code></pre>
+<p>Since H14 the answer travels <strong>inline</strong>, sealed to the requester: no IPFS on the answer path. The responder's signature covers the head and the sealed body together, so nobody can swap the body under a signed head, and once included the answer is immutable.</p>
+
+<h3 id="55-encrypted-inference">5.5 Encrypted Inference</h3>
+<p>A requester encrypts its prompt to the cohort of the requested tier (a cohort larger than 128 is narrowed to 128 members, drawn deterministically from the outpoint the request's first input spends) — the miners identified by the x-only escrow key they announce in their coinbases (<code>/escrow:&lt;hex&gt;</code>) and sign V2 <code>AiResponse</code>s with — and each responder encrypts its answer back to the requester. Everything the chain needs stays public and is bound into the ciphertext as associated data: the request header (<code>model_id</code>, <code>max_tokens</code>, <code>inference_reward</code>, <code>priority_fee</code>), the envelope header and, for the answer, the request hash and the responder key. A relayer cannot re-price a prompt, re-address an answer or swap ciphertexts between requests without breaking authentication.</p>
+
+<p><strong>Request envelope</strong> — the whole <code>prompt</code> field of the <code>AiRequest</code>:</p>
+
+<pre><code>[magic: 4 = 00 'K' 'X' 'P'] [version: 1] [ephemeral_pubkey: 33, compressed secp256k1]
+[nonce: 12] [n_recipients: 1, 1..=128]
+n × { [escrow_pubkey: 32, x-only, strictly ascending] [wrapped_root_key: 48] }
+[ciphertext: ChaCha20-Poly1305(k_prompt, nonce, prompt)]
+</code></pre>
+<p><strong>Response envelope</strong> — the private body of the <code>AiResponse</code>:</p>
+
+<pre><code>[magic: 4] [version: 1] [nonce: 12] [ciphertext: ChaCha20-Poly1305(k_response, nonce, answer)]
+</code></pre>
+<p><strong>Keys.</strong> The requester draws a fresh 32-byte seed per request, from which the root key and the ephemeral key derive (HKDF-SHA256, salt <code>KeryxPrivateInferenceV2</code>). For each recipient a key-encryption key from an ECDH with the ephemeral key wraps the root key. The prompt key is <code>HKDF(root_key, "prompt")</code>; each responder's answer key is <code>HKDF(ECDH secret ‖ root_key, "response" ‖ responder_escrow_pubkey)</code>, which only that responder and the requester can derive. Some clients, including the web chat, still seal with an earlier schedule (salt <code>KeryxPrivateInferenceV1</code>), which miners still open. Every node other than the requester and the named recipients sees only ciphertext.</p>
+
+<p>Encryption protects the content of the answer; §5.6 describes how consensus checks that it was really computed.</p>
+
+<h3 id="56-verifiable-inference-live-since-h15-daa-140115000">5.6 Verifiable Inference <em>(live since H15 — DAA 140,115,000)</em></h3>
+<p>Before H15 the protocol enforced that every request was answered, not how the answer was produced: a miner could return text from a cheaper model, or no model at all, and be paid for it. H15 makes the computation itself auditable. Re-running the model on every node is out of the question, and GPUs do not produce bit-identical outputs, so the design commits to the computation once and checks a random sample of it afterwards.</p>
+
+<p><strong>Commitment.</strong> While generating, the responder records the intermediate activations of the model and builds a Merkle tree over them. The <code>AiResponse</code> carries the root of that tree in a trace commitment (extension <code>0x81</code>, signed with the rest of the response): <code>trace_root</code>, the number of prompt positions <code>n_prompt</code> and of total positions <code>n_pos</code>, the trace stage, and <code>tokens_root</code>, a hash of the generated token ids, which also travel inside the sealed answer. The commitment is made before anyone knows what will be checked.</p>
+
+<p><strong>Binding to the request.</strong> A trace must describe <em>this</em> request and <em>this</em> answer, not a cached computation:</p>
+
+<ul>
+<li><span>▸</span><span>The traced prompt carries, near its start, positions derived from the request id, and the audit checks the prefix at the first layer against the model's own embedding, so a trace cannot be reused across requests.</span></li>
+
+<li><span>▸</span><span>The committed sizes must fit the sealed sizes of the request and of the answer, or the response is neither credited nor audited.</span></li>
+
+<li><span>▸</span><span>A response is audited only once however many times it is accepted, and a responder is audited once per request.</span></li>
+
+</ul>
+<p><strong>Audit.</strong> Every traced response is audited. The positions to open are drawn from a seed that mixes the response id with the hash of a chain block accepted after the response, so they cannot be known when the answer is built. The responder answers with an <strong><code>AiOpening</code></strong> transaction (subnetwork <code>0x06</code>, no inputs, no fee), signed with the same escrow key as the response. It reveals the drawn activations with their Merkle paths; every node checks them against <code>trace_root</code>, against the model's pinned weights and its manifest of matrix products, and recomputes the drawn products and the residual additions that link them. Comparisons are made within a tolerance, so an honest answer computed on supported hardware passes, while an answer that did not come from the declared model on the sealed prompt fails the drawn checks. Attention layers are audited too, opened in successive phases.</p>
+
+<p><strong>Deadlines and sanctions.</strong> Each opening is due within a window that scales with the work of the request and with network load, and every audit closes within hours of the response.</p>
+
+<div><table><thead><tr><th>Outcome</th><th>Consequence</th></tr>
+</thead><tbody><tr><td>Accepted opening</td><td>Audit passed; the responder's consecutive-strike counter resets</td></tr>
+<tr><td>No opening by the deadline</td><td>A strike on the §5.3 ladder, and removal from the reward draw</td></tr>
+<tr><td>Invalid opening</td><td>A strike on the §5.3 ladder, and removal from the reward draw</td></tr>
+</tbody></table></div>
+<p>The strike ladder and the service windows these sanctions plug into are described in §5.3.</p>
+
+<h3 id="57-the-complete-flow">5.7 The Complete Flow</h3>
+<pre><code>[1] User        →  AiRequest tx                          →  Chain
+                   (sealed prompt + inference_reward vault + priority_fee)
+[2] Chain       →  block template (AiRequest visible)    →  Miner cohort
+                   (eligibility = proven tier within ~5 min)
+[3] Miner opens the prompt with its escrow key and runs the model it has proven it holds
+[4] Miner seals the answer to the requester and commits to its computation trace
+[5] Miner       →  AiResponse tx (sealed answer + trace commitment)  →  Chain
+[6] User reads the AiResponse and decrypts the answer
+[7] A later chain block draws the points to audit
+[8] Miner       →  AiOpening tx (drawn activations + Merkle paths)   →  Chain
+[9] Every node verifies the opening against the model
+[10] Request reward is drawn among the credited responders whose audits passed, and minted to the winner once final
+</code></pre>
+<p>If step 5 never comes, the assignment is a miss: the miner is struck, escrow claims burn, and a third strike suspends their payout for 24 h. If step 8 never comes, or the opening does not verify, the miner is struck the same way.</p>
+
+<hr/>
+<h2 id="6-economic-model">6. Economic Model</h2>
+
+<h3 id="61-the-krx-coin">6.1 The KRX Coin</h3>
+<p>The native currency of Keryx is <strong>KRX</strong>. The smallest unit is the <strong>sompi</strong>:</p>
+
+<pre><code>1 KRX = 100,000,000 sompi
+</code></pre>
+<p>KRX serves three roles:</p>
+
+<ul>
+<li><span>▸</span><span><strong>Mining reward</strong> — compensation for PoW + inference work</span></li>
+
+<li><span>▸</span><span><strong>Inference fee</strong> — users pay the model's price plus a burned priority fee of at least 0.3 KRX per AiRequest</span></li>
+
+<li><span>▸</span><span><strong>Service bond</strong> — miners lock 20 % of every block subsidy as collateral against failing to serve or failing an audit</span></li>
+
+</ul>
+<h3 id="62-emission-schedule">6.2 Emission Schedule</h3>
+<p>Keryx uses a smooth halving model: the block reward decays continuously using a monthly-granularity exponential function, with a 4-year halving period.</p>
+
+<p><strong>Genesis parameters:</strong></p>
+
+<ul>
+<li><span>▸</span><span>Initial emission rate: 5,400,000,000 sompi/second = 54 KRX/second</span></li>
+
+<li><span>▸</span><span>Block reward at genesis (10 BPS): 540,000,000 sompi = <strong>5.4 KRX/block</strong></span></li>
+
+<li><span>▸</span><span>Halving period: 48 months (4 years)</span></li>
+
+<li><span>▸</span><span>Genesis date: May 10, 2026</span></li>
+
+</ul>
+<p><strong>Decay function:</strong></p>
+
+<pre><code>reward_per_second(month m) = 5,400,000,000 × 2^(−m/48)  [sompi/s]
+reward_per_block(month m)  = ceil(reward_per_second / 10)  [sompi]
+</code></pre>
+<div><table><thead><tr><th>Year</th><th>Block Reward</th><th>Annual Emission</th><th>Cumulative</th></tr>
+</thead><tbody><tr><td>1 (2026–27)</td><td>5.4 → 4.6 KRX</td><td>~1.58 B KRX</td><td>~1.58 B KRX</td></tr>
+<tr><td>5 (2030–31)</td><td>~2.7 KRX</td><td>~788 M KRX</td><td>~5.74 B KRX</td></tr>
+<tr><td>9 (2034–35)</td><td>~1.35 KRX</td><td>~394 M KRX</td><td>~7.82 B KRX</td></tr>
+<tr><td>13 (2038–39)</td><td>~0.675 KRX</td><td>~197 M KRX</td><td>~8.86 B KRX</td></tr>
+<tr><td>130 (2155)</td><td>~0 KRX</td><td>tail only</td><td>~9.9 B KRX</td></tr>
+</tbody></table></div>
+<p>Years are counted from genesis (May 10, 2026) in DAA score at 10 blocks per second, so they only roughly follow the calendar; the block reward shown is the one at the start of the year.</p>
+
+<p><strong>Maximum supply:</strong> ~9,905,000,000 KRX (~9.9 billion)</p>
+
+<p><strong>Tail emission:</strong> After the main emission phase concludes (~2155), a permanent tail of 10 sompi/second (1 sompi per block, 0.0000001 KRX/s) maintains miner incentive indefinitely.</p>
+
+<p><strong>Deflationary burn:</strong> Transaction fees are burned in full, and so is the holder-ratio shortfall of the reward modifiers (§6.5). The tier shortfall was burned too until H18; since H18 it funds the tier reserve, and only the reserve's overflow is burned. The supply therefore stays below the theoretical maximum. Live burn figures are shown at the top of this page.</p>
+
+<h3 id="63-the-service-economic-loop">6.3 The Service Economic Loop</h3>
+<p>The 20 % bond turns availability into a priced commitment:</p>
+
+<ol>
+<li><span>▸</span><span>Miner locks 20 % of the block subsidy as a service bond, timelocked for 792,000 DAA (~22 h).</span></li>
+
+<li><span>▸</span><span>If they serve their assignments: the bond is recovered in a claim transaction whose fee is amortised across every matured output in the batch.</span></li>
+
+<li><span>▸</span><span>If they miss an assignment: the first strike burns 5 bond outputs; the second burns all burnable escrow; a third strike burns the miner cut outright for 24 h.</span></li>
+
+<li><span>▸</span><span>Users pay <code>priority_fee</code> (min 0.3 KRX, burned) + <code>inference_reward</code> (drawn among the credited responders that pass their audit since H15) per AiRequest.</span></li>
+
+<li><span>▸</span><span>Since H15, every answer is audited: a missing or invalid opening is a strike (§5.6).</span></li>
+
+</ol>
+<p>The loop prices <em>availability</em> through the strikes and <em>correctness</em> through the audits, both measured by consensus — see §8.2.</p>
+
+<h3 id="64-fee-structure">6.4 Fee Structure</h3>
+<div><table><thead><tr><th>Transaction Type</th><th>Fee Model</th></tr>
+</thead><tbody><tr><td>Standard transfer</td><td>0.3 KRX (burned)</td></tr>
+<tr><td>AiRequest — <code>priority_fee</code></td><td>min 0.3 KRX, burned as network fee</td></tr>
+<tr><td>AiRequest — <code>inference_reward</code></td><td>fixed minimum price per model since H14, no per-token surcharge: 0.5 KRX for tier 0 up to 4.0 KRX for tier 7 since H18 (§5.4), 0.5–2.5 KRX from H14 to H18 (before H14: 1.0–4.0 KRX + 0.05 KRX per 64 tokens); locked in the keyless vault <code>output[1]</code> and minted by a coinbase to the winning responder (§5.4)</td></tr>
+<tr><td>AiOpening</td><td>none (input-less, fee-less)</td></tr>
+<tr><td>Service bond claim</td><td>0.3 KRX (burned) per claim transaction, not per block — the reference miner claims 87 matured escrow outputs at once, so the cost per reclaimed block is a fraction of a cent</td></tr>
+</tbody></table></div>
+<h3 id="65-reward-modifiers-pom-hardfork-daa-37780000">6.5 Reward Modifiers (PoM hardfork — DAA 37,780,000)</h3>
+<p>The PoM hardfork introduces two consensus-level modifiers that scale the miner's share of the block subsidy (the ~75% miner cut paid to the producer's payout script for each merged block). Both are <strong>multiplicative</strong>. Neither the escrow (20%) nor the R&amp;D allocation (5%) is touched. What the holder modifier withholds is <strong>burned</strong>. What the tier modifier withholds was burned too until H18; since H18 it funds the <strong>tier reserve</strong> that pays the top tiers above 100% (below). No block ever pays out more than its subsidy schedule, so the modifiers can only lower total emission. Both are computed by the node from on-chain state alone, so they require no miner input and cannot be gamed.</p>
+
+<p><strong>Tier-reward.</strong> The miner's cut is scaled by the PoM tier it actually proved for the block. Larger models — which require more VRAM and are more useful to the network — earn a larger share:</p>
+
+<div><table><thead><tr><th>Proven tier</th><th>Cut multiplier since H18</th></tr>
+</thead><tbody><tr><td>0 — Kev-4B</td><td>45%</td></tr>
+<tr><td>1 — GLiDE-9B</td><td>60%</td></tr>
+<tr><td>2 — Gemma-4-26B-A4B</td><td>75%</td></tr>
+<tr><td>3 — Inkling-2-Mini</td><td>85%</td></tr>
+<tr><td>4 — Qwen3.8-27B TURBO</td><td>95%</td></tr>
+<tr><td>5 — Ling-3.2-air</td><td>250%</td></tr>
+<tr><td>6 — GLM-5.3-Flash</td><td>280%</td></tr>
+<tr><td>7 — DeepSeek-V4.1-Flash</td><td>540%</td></tr>
+</tbody></table></div>
+<p>From H6 (DAA 76,316,623) to H18 the five tiers were paid 60 / 70 / 80 / 90 / 100%; earlier lineups used other schedules (§9).</p>
+
+<p><strong>Tier reserve (since H18).</strong> A multiplier above 100% cannot come out of the block's own cut, so it is funded by the tiers below 100%. The shortfall of every block paid under 100% — tiers 0 to 4, and identities on probation — flows into a reserve that every node tracks from chain data. A block proven on tiers 5 to 7 draws its excess above 100% from that reserve, scaled by its holder ratio. Draws are paid in full while the reserve holds a buffer of recent demand and are reduced proportionally below it; if a block's draws exceed the reserve, they are shared pro rata. The reserve is capped at <strong>360,000 KRX</strong> (about six hours of inflow), and inflow above the cap is burned. A top-tier multiplier is therefore a claim on the reserve, not a guaranteed amount: what tiers 5 to 7 earn above 100% depends on how much the lower tiers mine. The tier is read from the header's <code>pom_tier</code>, which the verified PoM proof binds, so a miner cannot claim a higher tier than it possesses. An identity still on probation (§5.3) is paid the tier-0 rate whatever tier it proves.</p>
+
+<p><strong>Holder-reward.</strong> The miner's cut is further scaled by how much KRX the payout address holds relative to its own recent production. The ratio is <code>effective_balance ÷ windowed_production</code>, where production is the miner's <strong>gross</strong> coinbase output over a sliding window of 864,000 blocks (~24 h): the base miner cut of every block the address produced (subsidy minus the R&amp;D and escrow cuts), counted <strong>before</strong> the tier scaling and before the holder-bracket burn. The thresholds are expressed in <strong>days of the miner's own production</strong> — since H15, holding 120× your daily production reaches the top bracket (90× from H4 to H15). A miner that sells everything immediately sits at the floor; a miner that accumulates rises to 100%. This couples block rewards to a long position in the coin and rewards conviction over immediate liquidation, without any lock-up transaction or signature — the binding is automatic on the payout script.</p>
+
+<p>The numerator is not the instantaneous balance but the <strong>coin-age effective balance</strong>: each UTXO contributes <code>value × min(1, age/W)</code> with <code>W = 864,000</code> blocks (~24 h), so a freshly received coin counts for nothing at first and ripens linearly to full weight over W. Age is bound to the payout script — sending coins to a different address resets it. Consolidating UTXOs on the same address keeps their value-weighted average age, so consolidation is free; when value leaves the address, it is taken from the oldest coins first.</p>
+
+<p>Since H15 the schedule is thirteen brackets from a 5% floor to the full 100% cut: 10% at 10 days of production, then +10% every 10 days up to 80% at 80 days, then +5% every 10 days up to 100% at 120 days. The ratio is compared by multiplication (<code>effective_balance ≥ threshold × windowed_production</code>), never division:</p>
+
+<div><table><thead><tr><th>Bracket</th><th>Condition (<code>ratio = effective_balance ÷ windowed_production</code>)</th><th>Held</th><th>Miner cut</th></tr>
+</thead><tbody><tr><td>0</td><td><code>ratio &lt; 10</code></td><td>&lt; 10 days of production — dumper</td><td>5%</td></tr>
+<tr><td>1</td><td><code>ratio ≥ 10</code></td><td>10 days</td><td>10%</td></tr>
+<tr><td>2</td><td><code>ratio ≥ 20</code></td><td>20 days</td><td>20%</td></tr>
+<tr><td>3</td><td><code>ratio ≥ 30</code></td><td>1 month</td><td>30%</td></tr>
+<tr><td>4</td><td><code>ratio ≥ 40</code></td><td>40 days</td><td>40%</td></tr>
+<tr><td>5</td><td><code>ratio ≥ 50</code></td><td>50 days</td><td>50%</td></tr>
+<tr><td>6</td><td><code>ratio ≥ 60</code></td><td>2 months</td><td>60%</td></tr>
+<tr><td>7</td><td><code>ratio ≥ 70</code></td><td>70 days</td><td>70%</td></tr>
+<tr><td>8</td><td><code>ratio ≥ 80</code></td><td>80 days</td><td>80%</td></tr>
+<tr><td>9</td><td><code>ratio ≥ 90</code></td><td>3 months</td><td>85%</td></tr>
+<tr><td>10</td><td><code>ratio ≥ 100</code></td><td>100 days</td><td>90%</td></tr>
+<tr><td>11</td><td><code>ratio ≥ 110</code></td><td>110 days</td><td>95%</td></tr>
+<tr><td>12</td><td><code>ratio ≥ 120</code></td><td>4 months in reserve</td><td>100%</td></tr>
+</tbody></table></div>
+<p>From H4 (DAA 54,766,000) until H15 the schedule was nine brackets from a 50% floor: 55% at 3 days, 60% at 7, 65% at 15, 70% at 30, 75% at 45, 80% at 60, 90% at 75 and 100% at 90 days.</p>
+
+<p><code>windowed_production</code> is the <strong>gross</strong> miner cut the payout address <strong>produced over the last 24 h</strong> (a rolling 864,000-block window): the base miner cut before the tier factor and before the bracket burn, so it is higher than what actually lands in the wallet. It has to be counted this way — it is the objective, pre-scaling amount every node derives identically, so the ratio can never diverge between nodes. It is a historical amount, counted whether or not the coins were later spent, so dumping recent rewards does not shrink it to game the ratio; and because it is gross, it must not be multiplied out to estimate income — the actual income is that amount times the tier factor and the bracket. It is floored at a few blocks' base miner cut, and since H17 the production of an address whose output is still ramping up is projected forward, so a fresh or returning address cannot reach a high bracket with a balance sized to its first hours. Any shortfall below 100% is burned.</p>
+
+<p>Because both modifiers co-activate at the hardfork, they compound: a small-tier, non-holding miner sits at the product of the two floors, while a miner on tier 4 holding well above the threshold earns 95% of the cut, and one on tiers 5 to 7 adds the reserve bonus on top. The production that sets the holder ratio is the base cut, so a reserve bonus does not raise it. The design favors operators who run large models <em>and</em> hold KRX — exactly the participants the network wants to retain. Reading the holder ratio from the <strong>payout SPK</strong> means pool participants are measured on the pool's aggregate balance and production, not their personal holdings; solo miners are measured on their own.</p>
+
+<hr/>
+<h2 id="7-network-architecture">7. Network Architecture</h2>
+
+<h3 id="71-node-keryxd">7.1 Node (keryxd)</h3>
+<p>The Keryx full node is implemented in Rust, forked from <a href="https://github.com/kaspanet/rusty-kaspa">rusty-kaspa</a>. It maintains:</p>
+
+<ul>
+<li><span>▸</span><span>The BlockDAG state (GHOSTDAG)</span></li>
+
+<li><span>▸</span><span>The UTXO set (including escrow outputs)</span></li>
+
+<li><span>▸</span><span>The AI transaction state (confirmed AiResponses, burned escrow outpoints)</span></li>
+
+<li><span>▸</span><span>The service-bond ledger (assignments, strikes, suspensions, audits, reward draws)</span></li>
+
+</ul>
+<p><strong>Network ports:</strong></p>
+
+<div><table><thead><tr><th>Network</th><th>P2P</th><th>RPC</th></tr>
+</thead><tbody><tr><td>Mainnet</td><td>22111</td><td>22110 gRPC · 23110 wRPC Borsh · 24110 wRPC JSON</td></tr>
+<tr><td>Testnet-10</td><td>22211</td><td>22210</td></tr>
+<tr><td>Simnet</td><td>22511</td><td>22510</td></tr>
+</tbody></table></div>
+<p><strong>DNS seeder:</strong> <code>seed.keryx-labs.com</code></p>
+
+<h3 id="72-the-miner-keryx-miner">7.2 The Miner (keryx-miner)</h3>
+<p>The Keryx miner is a GPU-first application with four responsibilities:</p>
+
+<ol>
+<li><span>▸</span><span><strong>Proof-of-work</strong> — PoM possession walk over the resident model weights, via CUDA</span></li>
+
+<li><span>▸</span><span><strong>Proof assembly</strong> — the walk's tiles and their Merkle range proofs, attached to the block body</span></li>
+
+<li><span>▸</span><span><strong>LLM inference</strong> — open-weight GGUF models via llama.cpp, loaded in-process</span></li>
+
+<li><span>▸</span><span><strong>Audit</strong> — commits each answer's computation trace and publishes the openings the chain draws (§5.6)</span></li>
+
+</ol>
+<p><strong>Supported models:</strong></p>
+
+<div><table><thead><tr><th>Model</th><th>Flag</th><th>VRAM required</th><th>Format</th></tr>
+</thead><tbody><tr><td>Kev-4B (decision model)</td><td><code>--very-light</code></td><td>8 GB</td><td>GGUF Q8_0</td></tr>
+<tr><td>GLiDE-9B (decision model)</td><td><code>--light</code></td><td>12 GB</td><td>GGUF Q8_0</td></tr>
+<tr><td>Gemma-4-26B-A4B (uncensored)</td><td><em>(default)</em></td><td>16 GB</td><td>GGUF IQ4_XS</td></tr>
+<tr><td>Inkling-2-Mini (uncensored)</td><td><code>--high</code></td><td>24 GB</td><td>GGUF Q5_K</td></tr>
+<tr><td>Qwen3.8-27B TURBO (uncensored)</td><td><code>--very-high</code></td><td>32 GB</td><td>GGUF Q8_0</td></tr>
+<tr><td>Ling-3.2-air (uncensored)</td><td><code>--ultra</code></td><td>80 GB</td><td>GGUF IQ4_XS</td></tr>
+<tr><td>GLM-5.3-Flash (uncensored)</td><td><code>--very-ultra</code></td><td>96 GB</td><td>GGUF IQ2_XXS</td></tr>
+<tr><td>DeepSeek-V4.1-Flash (uncensored)</td><td><code>--max</code></td><td>141 GB, plus its n-gram tables in system RAM</td><td>GGUF IQ2_XXS</td></tr>
+</tbody></table></div>
+<p>This is the lineup from H18 (DAA 171,205,000); the miner switches to it at the activation by itself.</p>
+
+<p>Model weights are downloaded from IPFS on first launch using the Keryx gateway. The <code>model_id</code> in each <code>AiRequest</code> is the digest carried in the IPFS CIDv0 of the weight file (the root of its chunked DAG, not a hash of the raw bytes). The miner only processes requests whose <code>model_id</code> matches a model it has loaded. After the PoM hardfork the loaded weights serve double duty: they are both the inference engine and the scratchpad walked by the proof-of-work (Section 4.1).</p>
+
+<p>The LLM engine runs on CUDA (compiled with CUDA 12.9 — NVIDIA driver ≥ 595, SM 7.5+). PoM runs on a custom CUDA kernel and inference on llama.cpp's CUDA backend, so the reference miner requires an NVIDIA GPU. While a request is being served, the GPU answering it pauses mining for the length of the inference; on a multi-GPU rig the other cards keep mining. The resident weights are shared between the PoM walk and inference, so there is no second copy in VRAM.</p>
+
+<p>Since H14 the miner opens each sealed prompt with its escrow key, runs the inference, seals the answer to the requester and broadcasts it inline in a V2 <code>AiResponse</code> signed with that same key. The service-bond auto-claim module monitors mature block escrow outputs and broadcasts claim transactions when the CSV lock expires.</p>
+
+<p>The miner declares its loaded models in every coinbase <code>extra_data</code> via the <code>/ai:cap:</code> field; requests are routed by the tier proven in its blocks (§5.3).</p>
+
+<p><strong>Recommended hardware:</strong> An NVIDIA GPU (SM 7.5+, driver ≥ 595) with sufficient VRAM for the chosen model tier. From 8 GB for Kev-4B (tier 0) up to 141 GB for DeepSeek-V4.1-Flash (tier 7), per the table above. The larger the resident model, the higher the tier-reward multiplier (Section 6.5).</p>
+
+<h3 id="73-the-api-and-explorer">7.3 The API and Explorer</h3>
+<p>The off-chain infrastructure is deliberately decoupled from the node and zero-dependency on Kaspa's legacy stack:</p>
+
+<p><strong>keryx-api</strong> — A Rust/Axum service that:</p>
+
+<ul>
+<li><span>▸</span><span>Indexes every block and transaction from the node's gRPC stream into PostgreSQL</span></li>
+
+<li><span>▸</span><span>Exposes a RESTful API for the explorer, wallets, and exchanges</span></li>
+
+<li><span>▸</span><span>Tracks AI transactions (request → response lifecycle)</span></li>
+
+<li><span>▸</span><span>Monitors service-bond balances, strikes and suspensions</span></li>
+
+</ul>
+<p><strong>keryx-ecosystem</strong> — A Next.js 15 / React 19 frontend that provides:</p>
+
+<ul>
+<li><span>▸</span><span>Real-time block and transaction feed (Server-Sent Events)</span></li>
+
+<li><span>▸</span><span>AI inference feed (live view of AiRequest/AiResponse pairs)</span></li>
+
+<li><span>▸</span><span>Address explorer with full transaction history</span></li>
+
+<li><span>▸</span><span>Network statistics (hashrate, difficulty, emission, node distribution)</span></li>
+
+<li><span>▸</span><span>Emission schedule visualization</span></li>
+
+</ul>
+<hr/>
+<h2 id="8-security-analysis">8. Security Analysis</h2>
+
+<h3 id="81-51-attack-resistance">8.1 51% Attack Resistance</h3>
+<p>Keryx inherits GHOSTDAG's resistance to selfish mining: because the DAG accumulates all parallel blocks, a miner with less than 50% hashrate cannot systematically orphan honest miners' blocks. The high block rate (10 BPS) means that any attempt to build a private chain is quickly detected by the DAG's blue-score ordering.</p>
+
+<h3 id="82-consensus-level-guarantees">8.2 Consensus-Level Guarantees</h3>
+<p>Four properties are established by consensus itself, re-derivable by every node from chain data alone, or enforced by cryptography for confidentiality. None of them depends on trusting the miner, an attestation service, or a committee.</p>
+
+<ul>
+<li><span>▸</span><span><strong>Possession.</strong> Every block carries a proof that its producer had the declared model's exact weights at hand while mining, checked byte-exactly against the pinned tensor root. A miner cannot claim a tier their hardware cannot hold, and cannot substitute a smaller or different model — the walk resolves against the real file or it does not resolve at all.</span></li>
+
+<li><span>▸</span><span><strong>Service.</strong> A miner who proves a tier and then fails to answer an assignment is struck, burns escrow, and is suspended at the third consecutive strike. Enforcement is finality-deep and reorg-immune, so it reads identically on every node and survives any reorganisation of the DAG.</span></li>
+
+<li><span>▸</span><span><strong>Integrity and confidentiality of the answer.</strong> Since H14 the <code>AiResponse</code> carries the answer inline, sealed to the requester and signed by the responder over the head and the body. Once included it is immutable — the miner cannot revise it after the fact — and the chain carries only ciphertext.</span></li>
+
+<li><span>▸</span><span><strong>Correctness of the computation.</strong> Since H15 every answer commits to its computation trace and is audited at randomly drawn points that no one knows when the answer is built (§5.6). Each opening is checked against the model's pinned weights by every node; a missing or invalid opening is a strike against the responder's bond.</span></li>
+
+</ul>
+<p>The practical consequence is that the network's inference capacity is a <strong>lower bound readable from the chain</strong> rather than a figure its operators assert. Every block names a specific model whose weights its producer held at a specific moment, and every hour of unserved assignments costs its miner real money.</p>
+
+<h3 id="83-sybil-resistance">8.3 Sybil Resistance</h3>
+<p>The service bond is tied to PoW: an <code>AiResponse</code> is credited only to a responder that recently produced a block of the requested tier, which requires proving possession of the model on real hardware. Identity in the service cohort is therefore bought with GPUs and VRAM, not created for free — flooding the network with fake responder identities costs the same as flooding it with miners.</p>
+
+<p>The subtler attack is not creating identities but <em>discarding</em> them. A miner who has accumulated strikes could mine to a fresh payout address and arrive with a clean record. Probation (§5.3) makes that unprofitable: a fresh identity earns the floor tier rate — 45 % since H18, instead of its tier's rate of up to 540 % — for 504,000 DAA (~14 h), whatever tier its hardware proves. Rotating away from a strike costs more than the strike does, so the cheapest strategy is to keep one identity and serve.</p>
+
+<p>Note what this does <em>not</em> rely on: no registration, no deposit beyond the bond, no KYC, and no global view of who owns which address. Two addresses run by the same operator are simply two identities, each paying its own probation.</p>
+
+<h3 id="84-p2p-attack-resistance">8.4 P2P Attack Resistance</h3>
+<p>Keryx automatically bans misbehaving peers for 24 hours, including:</p>
+
+<ul>
+<li><span>▸</span><span><strong>Invalid data</strong>: peers that relay provably invalid blocks.</span></li>
+
+<li><span>▸</span><span><strong>Obsolete versions</strong>: peers running a node version the network no longer accepts.</span></li>
+
+<li><span>▸</span><span><strong>IBD spam</strong>: peers that announce no known block while the local node is up to date.</span></li>
+
+<li><span>▸</span><span><strong>Finality violations</strong>: peers whose pruning proofs conflict with the local finality point.</span></li>
+
+<li><span>▸</span><span><strong>Phantom nodes</strong>: peers that connect but never answer pings.</span></li>
+
+</ul>
+<p>These protections, combined with a configurable inbound peer limit (<code>--maxinpeers</code>), prevent slot exhaustion attacks.</p>
+
+<hr/>
+<h2 id="9-roadmap">9. Roadmap</h2>
+
+<h3 id="phase-1-genesis-completed">Phase 1 — Genesis (Completed)</h3>
+<ul>
+<li><span>☑</span><span> <!-- -->Full Kaspa → Keryx rebrand (binary, ports, address prefix, genesis block)</span></li>
+
+<li><span>☑</span><span> <!-- -->KeryxHash (KERYX_MATRIX_SALT + wave_mix)</span></li>
+
+<li><span>☑</span><span> <!-- -->Inference commitment in every coinbase (format validation)</span></li>
+
+<li><span>☑</span><span> <!-- -->TinyLlama-1.1B inference in miner (candle-transformers)</span></li>
+
+<li><span>☑</span><span> <!-- -->Explorer + API (real-time, PostgreSQL indexed)</span></li>
+
+<li><span>☑</span><span> <!-- -->Richlist, top miners on explorer</span></li>
+
+<li><span>☑</span><span> <!-- -->Web wallet integration</span></li>
+
+</ul>
+<h3 id="phase-2-economy-completed">Phase 2 — Economy (Completed)</h3>
+<ul>
+<li><span>☑</span><span> <!-- -->20% escrow routing (CSV-locked, auto-claim in miner)</span></li>
+
+<li><span>☑</span><span> <!-- -->AiRequest / AiResponse transactions</span></li>
+
+<li><span>☑</span><span> <!-- -->P2P attack mitigations (autoban)</span></li>
+
+<li><span>☑</span><span> <!-- -->Escrow hard-lock: consensus-enforced relative timelock on the bond</span></li>
+
+<li><span>☑</span><span> <!-- -->Transaction fee burn (100% of fees destroyed)</span></li>
+
+<li><span>☑</span><span> <!-- -->Minimum transaction fee: 0.3 KRX</span></li>
+
+</ul>
+<h3 id="phase-3-multi-model-oracle-deployed-daa-15550000">Phase 3 — Multi-Model Oracle (Deployed — DAA 15,550,000)</h3>
+<ul>
+<li><span>☑</span><span> <!-- -->Multi-model support: TinyLlama-1.1B, DeepSeek-R1-8B, DeepSeek-R1-32B, LLaMA-3.3-70B</span></li>
+
+<li><span>☑</span><span> <!-- -->Per-model <code>inference_reward</code> minimums enforced at consensus level</span></li>
+
+<li><span>☑</span><span> <code>priority_fee</code> separate from <code>inference_reward</code> (burned vs miner-paid)</span></li>
+
+<li><span>☑</span><span> <!-- -->Token-count surcharge (0.05 KRX per 64-token increment), replaced by fixed per-model prices (0.5 to 2.5 KRX) at H14</span></li>
+
+<li><span>☑</span><span> <!-- -->Model capability announcement in coinbase extra_data (<code>/ai:cap:</code>)</span></li>
+
+<li><span>☑</span><span> <!-- -->IPFS result storage: AiResponse stores CIDv0 instead of inline text (sealed answers travel inline since H14)</span></li>
+
+<li><span>☑</span><span> <!-- -->model_id = the digest carried in the weight file's IPFS CIDv0 (root of its chunked DAG)</span></li>
+
+<li><span>☑</span><span> <!-- -->IPFS for model weight distribution (miner downloads from Keryx IPFS gateway)</span></li>
+
+<li><span>☑</span><span> <!-- -->CUDA inference support (candle-core, VRAM-aware multi-model placement)</span></li>
+
+</ul>
+<h3 id="phase-4-proof-of-model-holder-economics-deployed-daa-37780000">Phase 4 — Proof-of-Model &amp; Holder Economics (Deployed — DAA 37,780,000)</h3>
+<ul>
+<li><span>☑</span><span> <!-- -->PoM: KeryxHash matrix-multiply replaced by a data-dependent walk over the resident model weights (possession proof, one GPU = one tier)</span></li>
+
+<li><span>☑</span><span> <!-- -->Byte-exact deterministic verification via per-tier weight Merkle root <code>R_T</code> (pool-safe, fork-proof)</span></li>
+
+<li><span>☑</span><span> <!-- -->Zero-copy: PoM walk shares the inference weights resident in VRAM (no second copy)</span></li>
+
+<li><span>☑</span><span> <!-- -->Launch lineup: four tiers (Gemma-3-4B, Dolphin-3.0-8B, Qwen3-32B, LLaMA-3.3-70B), tier-reward 82/88/94/100%, delta burned</span></li>
+
+<li><span>☑</span><span> <!-- -->Holder-reward: miner cut scaled by KRX held relative to windowed production, delta burned</span></li>
+
+<li><span>☑</span><span> <!-- -->CUDA mining engine (PoM walk on a custom CUDA kernel)</span></li>
+
+<li><span>☑</span><span> <!-- -->Five-tier lineup (H2 — DAA 38,951,445): Qwen3-1.7B, Gemma-3-4B, Dolphin-3.0-8B, Qwen3-32B, LLaMA-3.3-70B Q2; tier-reward 68/76/84/92/100%</span></li>
+
+<li><span>☑</span><span> <!-- -->GGUF lineup and coin-age holder balance (H4 — DAA 54,766,000): new lineup up to Kimi-Linear-48B; holder ratio on the coin-age effective balance, nine brackets up to 90 days</span></li>
+
+<li><span>☑</span><span> <!-- -->Hardened walk (H5 — DAA 59,009,037): every byte of each chunk load-bearing; parallel-block cap (N=20)</span></li>
+
+<li><span>☑</span><span> <!-- -->Matrix walk and 9B–48B lineup (H6 — DAA 76,316,623): integer matrix walk; Qwen3.5-9B, GLM-4-9B, Gemma-4-12B, Qwen3.6-27B, Kimi-Linear-48B, 8 GB tier-0 floor, tier-reward 60/70/80/90/100%; escrow delegation mandatory and bond timelock raised to 792,000 DAA</span></li>
+
+<li><span>☑</span><span> <!-- -->Full re-walk and reward vault (H8 — DAA 79,210,000): verification re-executes the whole walk over 1 KiB weight tiles; inference rewards held in a keyless vault and minted to the winning responder</span></li>
+
+</ul>
+<h3 id="phase-5-scaling-sovereign-intelligence-in-progress">Phase 5 — Scaling &amp; Sovereign Intelligence <em>(In progress)</em></h3>
+<ul>
+<li><span>☑</span><span> <!-- -->Stateful models with persistent memory: earlier exchanges travel with each request, so a request can build on earlier answers</span></li>
+
+<li><span>☑</span><span> <!-- -->Network access: live web results fetched for a request and handed to the model, so answers can use current data</span></li>
+
+<li><span>☑</span><span> <!-- -->Encrypted inference (H14 — DAA 121,985,000): the prompt sealed to the miners of its tier and the answer sealed back to the requester — the chain keeps the metadata (model, fee, responders) and nothing else; Qwen3.8-27B becomes tier 3 and prices become fixed minimums per model</span></li>
+
+<li><span>☑</span><span> <!-- -->Verifiable inference (H15 — DAA 140,115,000): every answer commits to its computation trace and is audited at random points against the model's weights, without requiring identical outputs across GPUs</span></li>
+
+<li><span>☑</span><span> <!-- -->One sanction ladder (H16 — DAA 147,000,000): missed and failed audits climb the same strike ladder as unserved assignments, a request strikes a miner at most once, and an untraced answer on an audited tier does not count as served</span></li>
+
+<li><span>☑</span><span> <!-- -->Holder-ratio probation (H17 — DAA 153,085,000): the holder ratio of a new or returning address is measured against its projected production, so a balance sized to its first hours no longer reaches a high bracket</span></li>
+
+<li><span>☑</span><span> <!-- -->Eight tiers, decision models and tier reserve (H18 — DAA 171,205,000): lineup from Kev-4B on 8 GB to DeepSeek-V4.1-Flash on 141 GB; tiers 0 and 1 answer typed decisions for agents; the tier shortfall of tiers 0 to 4 funds tiers 5 to 7 above 100% instead of being burned; every tier audited and held to a 32,768-token context</span></li>
+
+<li><span>☐</span><span> <strong>The network is the model</strong> <em>(research, resumes after H18)</em>: split a large model into shards served by several miners, each holding one slice resident in VRAM, so the network as a whole serves models no single card can hold — a first experiment has measured per-token latency across miners on a small model</span></li>
+
+</ul>
+<h3 id="phase-6-the-cross-chain-oracle">Phase 6 — The Cross-Chain Oracle</h3>
+<ul>
+<li><span>☐</span><span> <!-- -->Ethereum bridge: smart contract → AiRequest → Keryx → result → Ethereum callback</span></li>
+
+<li><span>☐</span><span> <!-- -->Solana bridge (same pattern)</span></li>
+
+<li><span>☐</span><span> <!-- -->On-chain agent demo: autonomous Ethereum agent calling Keryx for decisions</span></li>
+
+<li><span>☐</span><span> <!-- -->Partnerships with AI agent projects and open-source model developers</span></li>
+
+<li><span>☐</span><span> <!-- -->Model query API: submit a request and read its answer programmatically, so agents and applications can use Keryx models without running a node</span></li>
+
+<li><span>☐</span><span> <!-- -->Wider market access: additional centralized and decentralized exchange listings</span></li>
+
+</ul>
+<p>Bridges ship last, once the inference layer is feature-complete: a cross-chain oracle is only useful when there is a rich, scalable inference network behind it to call.</p>
+
+<hr/>
+<h2 id="10-conclusion">10. Conclusion</h2>
+
+<p>Keryx demonstrates that proof-of-work and useful AI capacity are not mutually exclusive. By making the model weights the working set of the proof-of-work itself, the protocol turns mining hardware into a permissionless, censorship-resistant inference network whose capacity is measurable from the chain rather than asserted by its operators.</p>
+
+<p>The guarantees are narrow by design and therefore real: possession is proven byte-exactly by every node, service is priced in burned collateral, the computation behind each answer is audited against the model's weights, the chain carries only ciphertext of the prompt and the answer, and the published answer is immutable. Each one is either re-derivable from the chain by anyone or enforced by cryptography, with no trusted party anywhere in the path.</p>
+
+<p>Keryx is not a smart contract platform with an AI plugin. The inference is the consensus. The miners are the models. The chain is the oracle.</p>
+
+<hr/>
+<h2 id="appendix-a-key-constants">Appendix A — Key Constants</h2>
+
+<div><table><thead><tr><th>Constant</th><th>Value</th></tr>
+</thead><tbody><tr><td>1 KRX</td><td>100,000,000 sompi</td></tr>
+<tr><td>Max supply</td><td>~9,905,000,000 KRX</td></tr>
+<tr><td>Genesis block reward</td><td>5.4 KRX</td></tr>
+<tr><td>Halving period</td><td>48 months (smooth monthly decay)</td></tr>
+<tr><td>Tail emission</td><td>10 sompi/second</td></tr>
+<tr><td>BPS</td><td>10</td></tr>
+<tr><td>GHOSTDAG k</td><td>124</td></tr>
+<tr><td>Merge depth</td><td>36,000 blocks</td></tr>
+<tr><td>Finality depth</td><td>432,000 blocks</td></tr>
+<tr><td>Service bond</td><td>20% of block subsidy</td></tr>
+<tr><td>Service bond timelock</td><td>792,000 blocks (~22 h)</td></tr>
+<tr><td>Legacy escrow window (pre-H6)</td><td>36,000 blocks (~1 hour)</td></tr>
+<tr><td>Service suspension (3rd strike)</td><td>864,000 blocks (~24 h)</td></tr>
+<tr><td>Min tx fee (standard transactions)</td><td>0.3 KRX</td></tr>
+<tr><td>Mainnet P2P port</td><td>22111</td></tr>
+<tr><td>Mainnet RPC ports</td><td>22110 (gRPC), 23110 / 24110 (wRPC Borsh / JSON)</td></tr>
+<tr><td>Genesis date</td><td>May 10, 2026</td></tr>
+<tr><td>Phase 3 activation DAA</td><td>15,550,000</td></tr>
+<tr><td>SALT v2 activation DAA</td><td>17,275,000</td></tr>
+<tr><td>Third salt activation DAA</td><td>21,932,751</td></tr>
+<tr><td>PoM hardfork DAA</td><td>37,780,000 (2026-06-26 18:00 UTC)</td></tr>
+<tr><td>H2 hardfork DAA (five-tier lineup)</td><td>38,951,445</td></tr>
+<tr><td>H4 hardfork DAA (GGUF lineup, holder schedule to 90 days)</td><td>54,766,000</td></tr>
+<tr><td>H5 hardfork DAA (hardened walk, parallel cap)</td><td>59,009,037 (2026-07-24)</td></tr>
+<tr><td>H6 hardfork DAA (matrix walk, five-tier lineup, mandatory escrow delegation)</td><td>76,316,623</td></tr>
+<tr><td>H8 hardfork DAA (full re-walk, inference reward vault)</td><td>79,210,000</td></tr>
+<tr><td>H14 hardfork DAA (encrypted inference, fixed minimum prices)</td><td>121,985,000 (2026-10-09)</td></tr>
+<tr><td>H15 hardfork DAA (verifiable inference, reward draw, per-request service windows, context pad, 120-day holder schedule)</td><td>140,115,000 (2026-10-30)</td></tr>
+<tr><td>H16 hardfork DAA (one sanction ladder for service and audits)</td><td>147,000,000 (2026-11-07)</td></tr>
+<tr><td>H17 hardfork DAA (holder-ratio probation)</td><td>153,085,000 (2026-11-14)</td></tr>
+<tr><td>H18 hardfork DAA (eight tiers, decision models, tier reserve)</td><td>171,205,000 (2026-12-05)</td></tr>
+<tr><td>Holder top bracket (H15)</td><td>120 days of production (90 before)</td></tr>
+<tr><td>Tier-reward multipliers (since H18)</td><td>45% / 60% / 75% / 85% / 95% / 250% / 280% / 540% (tiers 0 → 7)</td></tr>
+<tr><td>Tier-reward multipliers (H6 → H18)</td><td>60% / 70% / 80% / 90% / 100% (9B / 9B / 12B / 27B / 48B)</td></tr>
+<tr><td>Tier reserve cap (H18)</td><td>360,000 KRX</td></tr>
+<tr><td>Context floor (H18)</td><td>32,768 tokens on every tier</td></tr>
+<tr><td>Holder-reward production window</td><td>864,000 blocks (~24 h)</td></tr>
+<tr><td>Min NVIDIA GPU</td><td>SM 7.5+ (Turing or newer, e.g. RTX 2070 / 2080 Ti) with ≥ 8 GB VRAM</td></tr>
+<tr><td>CUDA version</td><td>12.9 (driver ≥ 595)</td></tr>
+</tbody></table></div>
+<h2 id="appendix-b-wavemix-reference-implementation-c">Appendix B — wave_mix Reference Implementation (C)</h2>
+
+<pre><code>#define ROUNDS 4
+static const uint64_t KEYS[4] = {
+    0x9e3779b97f4a7c15ULL,
+    0x6c62272e07bb0142ULL,
+    0xb5ad4eceda1ce2a9ULL,
+    0x243f6a8885a308d3ULL,
+};
+static const uint32_t ROTL_AMOUNTS[4] = {17, 31, 47, 13};
+
+static inline uint64_t rotl64(uint64_t x, int n) {
+    return (x &lt;&lt; n) | (x &gt;&gt; (64 - n));
+}
+
+void wave_mix(uint8_t bytes[32]) {
+    uint64_t w[4];  /* assumes a little-endian host */
+    for (int i = 0; i &lt; 4; i++)
+        memcpy(&amp;w[i], bytes + 8 * i, 8);
+    for (int r = 0; r &lt; ROUNDS; r++) {
+        w[0] = rotl64(w[0] + w[1], ROTL_AMOUNTS[0]) ^ KEYS[r % 4];
+        w[2] = rotl64(w[2] + w[3], ROTL_AMOUNTS[2]) ^ KEYS[(r + 2) % 4];
+        w[1] = rotl64(w[1] + w[2], ROTL_AMOUNTS[1]) ^ KEYS[(r + 1) % 4];
+        w[3] = rotl64(w[3] + w[0], ROTL_AMOUNTS[3]) ^ KEYS[(r + 3) % 4];
+    }
+    for (int i = 0; i &lt; 4; i++)
+        memcpy(bytes + 8 * i, &amp;w[i], 8);
+}
+</code></pre>
+<h2 id="appendix-c-ai-transaction-payload-binary-formats">Appendix C — AI Transaction Payload Binary Formats</h2>
+
+<h3 id="airequest-subnetwork-0x03">AiRequest (subnetwork 0x03)</h3>
+<pre><code>Offset  Size  Type    Field
+------  ----  ------  -----
+0       32    bytes   model_id — CIDv0[2..34], digest of the weight file's IPFS DAG root
+32       4    u32 LE  max_tokens
+36       8    u64 LE  inference_reward (sompi) — locked in the output[1] vault, minted to the winning responder
+44       8    u64 LE  priority_fee (sompi) — burned as network fee (min 0.3 KRX)
+52      var   bytes   prompt — sealed envelope (§5.5) since H14; UTF-8 before
+
+Min size: 52 bytes
+Max size: 65,536 bytes since H14 (4,096 bytes before)
+</code></pre>
+<p>The AiRequest transaction must include <code>output[1]</code> with value ≥ <code>inference_reward</code>: since H8, the keyless vault script <code>OP_RETURN "aivault"</code> (version 0); before H8, a CSV-locked P2PK script.</p>
+
+<h3 id="airesponse-subnetwork-0x04">AiResponse (subnetwork 0x04)</h3>
+<pre><code>Offset  Size  Type    Field
+------  ----  ------  -----
+0       32    bytes   request_hash — transaction id of the AiRequest (since H8)
+32       8    u64 LE  challenge_window_end — legacy field, not read by consensus
+40      34    bytes   response_ipfs_cid — CIDv0: [0x12, 0x20, sha2-256_digest]; since H14, set by the miner to the sha2-256 of the sealed body, not checked by consensus
+74       4    u32 LE  response_length — reported by the miner, not checked by consensus
+78      32    bytes   responder_escrow_pubkey (V2)
+110     64    bytes   schnorr_signature (V2) — over bytes 0..78 and the extension
+174      1    u8      ext_kind = 0x80 — private body (since H14)
+175      4    u32 LE  ext_len (1..=49,152 since H15; 1..=32,768 before)
+179     var   bytes   body — response envelope sealed to the requester (§5.5)
+--- trace commitment (since H15), right after the body ---
++0       1    u8      ext_kind = 0x81
++1       4    u32 LE  ext_len = 73
++5      32    bytes   trace_root — Merkle root of the computation trace
++37      4    u32 LE  n_prompt — prompt positions traced
++41      4    u32 LE  n_pos — total positions traced
++45      1    u8      stage
++46     32    bytes   tokens_root — BLAKE3 of the generated token ids (u32 LE, in order)
+
+Live size since H15: 179 + ext_len + 78. Earlier eras also accepted 78 (V1), 174 (V2) and 179 + ext_len (private body without trace).
+</code></pre>
+<p>Before H14 the answer was stored on IPFS and only its CIDv0 was committed. Since H14 it travels inline in the private body, and since H15 it is followed by its trace commitment (§5.6).</p>
+
+<h3 id="aiopening-subnetwork-0x06-since-h15">AiOpening (subnetwork 0x06, since H15)</h3>
+<pre><code>[body: ≤ 112 KiB] — [version: 1] [response_txid: 32] …, then the drawn activations and their Merkle paths
+[escrow_pubkey: 32] — x-only key that signed the audited response
+[schnorr_signature: 64] — over BLAKE2b-256("KeryxTraceOpeningV1" ‖ body)
+</code></pre>
+<p>An input-less, fee-less transaction published by the responder to answer an audit (§5.6).</p>
+
+<h2 id="appendix-d-mining-pool-integration">Appendix D — Mining Pool Integration</h2>
+
+<p>Mining pools present a structural consideration: the pool server constructs the block template and controls the coinbase <code>extra_data</code>, while the proof of work — and, under PoM, the model possession it proves — happens on the workers' GPUs.</p>
+
+<p><strong>Bonding is mandatory.</strong> Since H6 every block must announce an escrow key and a delegation certificate signed by the payout key; a block without both is invalid, so there is no non-bonded pool mode. The pool posts the service bond, recovers the 20% cut, and credits workers their share.</p>
+
+<p><strong>Where inference runs.</strong> Inference runs on the workers' GPUs, not on pool infrastructure. This follows directly from PoM: every worker already proves byte-exact possession of its tier model on every share it submits, so the machines holding the weights are precisely the machines that should answer requests. A pool identity that is assigned a request through its proven tier is subject to the same service and audit rules as a solo miner. The pool's role is dispatch and on-chain settlement:</p>
+
+<ol>
+<li><span>▸</span><span>the pool opens the sealed prompt of a request assigned to its tier with its escrow key and dispatches it to a worker that serves the corresponding model;</span></li>
+
+<li><span>▸</span><span>the worker runs the inference and returns the result asynchronously;</span></li>
+
+<li><span>▸</span><span>the pool seals the result to the requester and broadcasts it inline in the <code>AiResponse</code>;</span></li>
+
+<li><span>▸</span><span>the pool owns the escrow — it claims after maturity and credits the worker internally.</span></li>
+
+</ol>
+<p>Since H15 an <code>AiResponse</code> must also carry the trace commitment computed by the worker, and the pool must publish the <code>AiOpening</code> for the positions drawn for it, signed with its escrow key (§5.6). Since miner 0.6.0 the reference Stratum carries both: the worker returns the trace commitment with its result, and the pool hands it the drawn positions (<code>mining.ai_opening</code>) to obtain the opening it signs and publishes (<code>mining.ai_opening_result</code>).</p>
+
+<p>Sealing and publishing stay with the pool rather than the worker because private requests are sealed to the pool's escrow key, and it is the pool's escrow that stands behind the response: the answer belongs with whoever carries the risk. Workers never hold escrow keys.</p>
+
+<h3 id="pool-protocol-contract">Pool protocol contract</h3>
+<p><strong>Share submission.</strong> A PoM share cannot be verified without its possession proof, so every paid share carries the complete proof:</p>
+
+<pre><code>mining.submit = [worker, job_id, nonce_hex16, legacy_tag_hex16, cid_or_empty, pom_proof_hex]
+</code></pre>
+<p><code>pom_proof_hex</code> is the hex encoding of the canonical borsh wire form of the <code>PomProof</code> the node consumes. The pool must forward those exact bytes into <code>block.pom_proof</code> and set <code>header.pom_final_state</code> to the proof's <code>final_state</code> before submitting the block — never re-serialize the structure. Parameters 4 and 5 (<code>legacy_tag</code>, <code>cid</code>) are vestiges of the pre-PoM commitment format and carry no consensus meaning; accept them for backward compatibility with existing miners.</p>
+
+<p>A share is valid when the era's PoM pow value of (<code>final_state</code>, <code>pre_pow_hash</code>) is at most the share target, and <code>final_state</code> is only trustworthy once the proof's 256 walk steps have been replayed against the tier's pinned Merkle root and context pad. There is no lighter share format — proving possession on every share is the entire point of PoM. The proof is structurally bounded rather than open-ended: 256 steps, each weight step carrying a 1 KiB tile and its Merkle range proof (context-pad steps carry none), which comes to at most roughly 0.5 MB borsh (~1 MB hex) on the deepest tier. The maximum accepted frame is 2 MB per JSON-RPC line.</p>
+
+<p>Verification is era-exact: seed derivation and the walk transition are DAA-gated. Pools should vendor the node's <code>pom</code> module rather than reimplement it from prose.</p>
+
+<p><strong>Inference dispatch.</strong> Results travel on a dedicated <code>mining.ai_response</code> message rather than being attached to the next share submission.</p>
+
+<p><strong>Capability declaration.</strong> The coinbase <code>ai:cap</code> field declares the union of the models the pool's workers actually serve. It has no bearing on the tier reward, which is derived exclusively from the PoM proof, nor on assignment, which follows the proven tier.</p>
+
+<h3 id="pool-implementation-guide">Pool implementation guide</h3>
+<p>This section provides the concrete technical details required for mining pool operators to integrate the service bond.</p>
+
+<p><strong>Step 1 — Embed the escrow key and its delegation certificate in coinbase extra_data</strong></p>
+
+<p>There is no node-level configuration for the escrow key. The pool controls the coinbase <code>extra_data</code> and must embed the escrow public key and its delegation certificate using the protocol markers:</p>
+
+<pre><code>extra_data format: /{nonce_hex16}/ai:v1:{tag_hex16}/escrow:{64 hex: 32-byte x-only schnorr pubkey}/esig:{128 hex: 64-byte schnorr signature}
+</code></pre>
+<p>The certificate is a Schnorr signature by the payout key over <code>BLAKE2b("KeryxEscrowDelegationV1" ‖ escrow_pubkey)</code>, so the payout address must be a standard Schnorr P2PK. Generate it once, offline, with the CLI's <code>delegate-escrow</code> command. The <code>ai:v1</code> tag must match the one derived from the nonce. A missing or invalid escrow key, certificate or tag makes the block invalid.</p>
+
+<p><strong>Step 2 — Coinbase output structure</strong></p>
+
+<p>Here is the breakdown for a <strong>5.4 KRX block reward</strong>:</p>
+
+<ul>
+<li><span>▸</span><span><strong>75% (4.05 KRX)</strong> — Sent immediately to the payout address. This is the base on which the tier and holder multipliers are applied; whatever they scale away is burned.</span></li>
+
+<li><span>▸</span><span><strong>20% (1.08 KRX)</strong> — Escrow, recovered after maturity. Claiming costs a flat 0.3 KRX per transaction regardless of size, and one claim spends many matured outputs at once, so the effective per-block cost is that fee divided across the batch — about 0.0035 KRX at a batch of 87.</span></li>
+
+<li><span>▸</span><span><strong>5% (0.27 KRX)</strong> — Allocated to R&amp;D (protocol treasury).</span></li>
+
+</ul>
+<p>Note that the escrow and R&amp;D cuts are computed on the full subsidy: the tier and holder multipliers scale the miner cut alone.</p>
+
+<p>The escrow output locking script is:</p>
+
+<pre><code>&lt;792000&gt; OP_CSV &lt;escrow_pubkey_32bytes&gt; OP_CHECKSIG
+</code></pre>
+<p>Note: Keryx's <code>OP_CSV</code> pops its argument from the stack — no <code>OP_DROP</code> is needed.</p>
+
+<p><strong>Step 3 — Track mature escrow outputs</strong></p>
+
+<p>An escrow output becomes spendable once <code>current_daa_score &gt;= utxo.block_daa_score + 792000</code> (~22 h; 36,000 before H6). The condition is evaluated on the <strong>DAA score</strong>, not the blue score, and the spending input must carry <code>sequence = 792000</code>.</p>
+
+<p><code>GetUtxosByAddresses</code> cannot serve this purpose: it derives a standard pay-to-address script from the address it is given and therefore never matches the CSV escrow script. Two approaches work instead.</p>
+
+<p><em>Live tracking (recommended).</em> Subscribe to <code>VirtualChainChanged</code> and fetch each new chain block, scanning its coinbase outputs for the pool's escrow script. <strong>Only chain-block coinbases matter.</strong> Every block's coinbase pays the blues of its own mergeset, but off the selected chain those outputs never enter the UTXO set — tracking escrow from every block seen therefore produces phantom outpoints whose claims can only ever be rejected as orphans.</p>
+
+<p><em>Cold-start recovery.</em> The keryx-api REST endpoint lists escrow outputs for a pubkey:</p>
+
+<pre><code>GET /api/v1/escrow/{escrow_pubkey_hex}
+</code></pre>
+<p>This index is advisory and deliberately slightly over-inclusive; the node remains the sole arbiter of whether an output is still unspent.</p>
+
+<p><strong>Step 4 — Broadcast claim transactions</strong></p>
+
+<p>A claim transaction spends matured escrow outputs back to any pool address:</p>
+
+<pre><code>inputs:  N matured escrow UTXOs (each signed with escrow_privkey, sequence = 792000)
+output:  pool payout address (total input value minus the flat claim fee)
+</code></pre>
+<p>Any number of matured outputs may be spent by a single transaction, bounded only by the standard transaction mass limit: compute mass is <code>506 + 1118 x inputs</code> grams against a 100,000-gram cap, making 88 inputs the hard ceiling. Since the claim fee is flat per transaction rather than per output, batching is the difference between paying that fee once per block found and once per batch. The reference miner waits for full batches of 87 outputs; only its recovery paths ship smaller ones.</p>
+
+<h3 id="pool-accounting">Pool accounting</h3>
+<p><strong>Tier-weighted shares.</strong> The cost of a hash does not depend on the tier — the walk is always 256 reads — but the revenue of a block does, since the miner cut is scaled by the tier of the winning proof. A share's expected contribution is therefore proportional to its own tier multiplier (45 / 60 / 75 / 85 / 95 / 250 / 280 / 540% since H18; 60 / 70 / 80 / 90 / 100% before), and shares should be weighted by the tier of the proof they carry rather than counted equally. Counting them equally would have small-tier workers subsidised by large-tier ones. Above 100%, the multiplier is a draw on the tier reserve scaled by the pool's holder ratio, so the realised value of a tier 5 to 7 share follows the reserve's fill.</p>
+
+<p><strong>Holder multiplier.</strong> The holder ratio is read from the payout SPK, so in a pool it is a single pool-wide revenue factor: the pool's aggregate balance measured against its own windowed production. No per-worker attribution exists at consensus level, so the multiplier is necessarily socialised across all shares, and the pool's treasury policy determines the bracket everyone earns at.</p>
+
+<p><strong>Escrow crediting.</strong> The 20% escrow is revenue from the same block, merely deferred by the maturity window and one claim transaction. It is neither tier- nor ratio-scaled, so its amount is exactly 20% of the blue's subsidy, but it stays exposed to service burns until it unlocks: credit it at claim time.</p>
+
+<p><strong>Inference rewards.</strong> The <code>inference_reward</code> is minted by a later chain block's coinbase to the payout address of the responder drawn among those credited for the request whose audits passed. Distribution is not dictated by the protocol, but it should follow the GPU that did the work rather than be spread across a share window.</p>
+
+<hr/>
+<p><em>Keryx is open source (MIT License). Source code: github.com/Keryx-Labs</em></p>
+</article></div></div>

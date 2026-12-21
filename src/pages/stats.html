@@ -1,0 +1,86 @@
+<div class="wrap inner stats">
+  <div class="world">
+    <div class="summary">
+      <div class="eyebrow">Keryx mainnet</div>
+      <h1>Network stats</h1>
+      <p>Node distribution</p>
+      <div id="geoCounts"></div>
+      <div class="filters" id="filter">
+        <button aria-pressed="true">All nodes</button><button aria-pressed="false">Connected</button
+        ><button aria-pressed="false">Known</button>
+      </div>
+      <select id="country" aria-label="Focus on a country">
+        <option value="">All countries</option>
+      </select>
+      <div class="note" id="region">Approximate locations reported by Keryx.</div>
+      <div id="geoNote" class="note"></div>
+    </div>
+    <div id="space">
+      <canvas
+        id="earth"
+        tabindex="0"
+        aria-label="3D Earth with Keryx nodes. Drag or use arrow keys to rotate. Plus and minus zoom."
+      ></canvas>
+      <div id="pin" hidden></div>
+      <div class="controls">
+        <span>Drag to rotate</span><button id="spin" aria-label="Pause rotation">Ⅱ</button
+        ><button id="less" aria-label="Zoom out">−</button
+        ><button id="more" aria-label="Zoom in">+</button
+        ><button id="homeView" aria-label="Reset globe">⟲</button
+        ><button id="wide" aria-label="Expand globe">⛶</button>
+      </div>
+    </div>
+  </div>
+  <div class="jump">
+    <a href="#hash">Hashrate</a><a href="#peers">Peers</a><a href="#ai">AI inference</a
+    ><a href="#tiers">Mining</a><a href="#reserve">Rewards</a><a href="#chain">Concentration</a>
+  </div>
+  <div id="status" role="status"></div>
+  <div id="info"></div>
+  <div id="tip" class="note"></div>
+  <div class="panel" id="hash">
+    <div class="head">
+      <h3>Hashrate history</h3>
+      <div class="options" data-tabs="hash"></div>
+    </div>
+    <div class="content">Loading…</div>
+  </div>
+  <div class="panel" id="peers">
+    <div class="head"><h3>Connected peers</h3></div>
+    <div class="content">Loading…</div>
+  </div>
+  <div class="panel" id="ai">
+    <div class="head">
+      <h3>AI inference</h3>
+      <div class="options" data-tabs="ai"></div>
+    </div>
+    <div class="content">Loading…</div>
+  </div>
+  <div class="panel" id="tiers">
+    <div class="head">
+      <h3>Blocks per tier</h3>
+      <div class="options" data-tabs="tiers"></div>
+    </div>
+    <div class="content">Loading…</div>
+  </div>
+  <div class="panel" id="strikes">
+    <div class="head"><h3>Service strikes</h3></div>
+    <div class="content">Loading…</div>
+  </div>
+  <div class="panel" id="reserve">
+    <div class="head"><h3>Tier reserve</h3></div>
+    <div class="content">Loading…</div>
+  </div>
+  <div class="panel" id="brackets">
+    <div class="head"><h3>Holder reward brackets</h3></div>
+    <div class="content">Loading…</div>
+  </div>
+  <div class="panel" id="chain">
+    <div class="head">
+      <h3>Selected-chain concentration</h3>
+      <div class="options" data-tabs="chain"></div>
+    </div>
+    <div class="content">Loading…</div>
+  </div>
+  <a class="textlink backTop" href="#main">↑ Back to globe</a>
+</div>

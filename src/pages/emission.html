@@ -1,0 +1,45 @@
+<div class="wrap inner">
+  <div class="pageHero">
+    <div>
+      <div class="eyebrow">Keryx mainnet</div>
+      <h1>KRX emission</h1>
+      <p>
+        Gross issuance before burns. The rate halves every 48 months, then settles at 0.00000001 KRX per
+        block after the main phase.
+      </p>
+    </div>
+    <div class="art"><canvas class="object" aria-hidden="true"></canvas></div>
+    <button class="stopArt" title="Pause animation" aria-label="Pause animation">
+      <svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 4h4v16H6zm8 0h4v16h-4z" /></svg>
+    </button>
+  </div>
+  <div role="status" id="status"></div>
+  <div id="highlights"></div>
+  <div class="panel">
+    <div class="head">
+      <h3>Main phase</h3>
+      <div class="options">
+        <button aria-pressed="true">Total mined</button
+        ><button aria-pressed="false">KRX per second</button>
+      </div>
+    </div>
+    <div id="chart">Loading…</div>
+  </div>
+  <div class="panel">
+    <div class="head">
+      <h3>Issuance by period</h3>
+      <div class="options">
+        <button aria-pressed="true">Yearly</button><button aria-pressed="false">Monthly</button>
+      </div>
+    </div>
+    <div id="schedule">Loading…</div>
+  </div>
+  <div class="head pager">
+    <button class="btn" id="prev" disabled>Previous</button><span id="counter"></span
+    ><button class="btn" id="next" disabled>Next</button>
+  </div>
+  <noscript
+    >Please enable JavaScript or visit the
+    <a href="https://keryx-labs.com/emission">original service</a>.</noscript
+  >
+</div>

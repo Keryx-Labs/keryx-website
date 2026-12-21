@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="robots" content="noindex,nofollow" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Concept · {{title}} · Keryx Labs</title>
+    <meta name="description" content="{{description}}" />
+    <meta name="theme-color" content="#070a0a" />
+    <link rel="icon" href="{{base}}assets/icon.png" />
+    <link rel="stylesheet" href="{{base}}assets/site.css?v=6" />
+    <link rel="stylesheet" href="{{base}}assets/motion.css?v=6" />
+    <link rel="stylesheet" href="{{base}}assets/depth.css?v=6" />
+    <link rel="stylesheet" href="{{base}}assets/v4.css?v=6" />
+    <link rel="stylesheet" href="{{base}}assets/v5.css?v=6" />
+    <link rel="stylesheet" href="{{base}}assets/brand.css?v=6" />
+    {{scripts}}
+  </head>
+  <body data-page="{{page}}">
+    <a class="skip" href="#main">Skip to content</a>
+    <div class="reviewbar">
+      <span>Independent design proposal</span><a href="{{base}}compare/index.html">Compare designs</a>
+    </div>
+    <header>
+      <div class="wrap bar">
+        <a class="brand" href="{{base}}index.html"
+          ><img src="{{base}}assets/keryx-logo-emerald.png" width="110" height="49" alt="Keryx Labs"
+        /></a>
+        <button aria-controls="nav" aria-expanded="false" aria-label="Menu" id="menu">
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.7"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M3 8h18M3 16h18" />
+          </svg>
+        </button>
+        <nav id="nav" aria-label="Main">{{navigation}}</nav>
+      </div>
+    </header>
+    <main id="main">{{content}}</main>
+    <footer>
+      <div class="wrap foot">
+        <div>
+          <a class="brand" href="{{base}}index.html"
+            ><img src="{{base}}assets/keryx-logo-emerald.png" width="110" height="49" alt="Keryx Labs"
+          /></a>
+          <p>© 2026 Keryx Labs</p>
+        </div>
+        <div>
+          <h4>Protocol</h4>
+          <a href="{{home}}#protocol">How it works</a><a href="{{home}}#models">AI models</a
+          ><a href="{{home}}#pom">Proof-of-Model</a><a href="{{home}}#tokenomics">Tokenomics</a
+          ><a href="{{home}}#roadmap">Roadmap</a>
+        </div>
+        <div>
+          <h4>Network</h4>
+          <a href="{{base}}explorer/index.html">Explorer</a><a href="{{base}}blocks/index.html">Blocks</a
+          ><a href="{{base}}graph/index.html">BlockDAG</a
+          ><a href="{{base}}stats/index.html">Network stats</a
+          ><a href="{{base}}emission/index.html">Emission</a
+          ><a href="{{base}}distribution/index.html">Distribution</a>
+        </div>
+        <div>
+          <h4>Resources</h4>
+          {{original}}<a href="{{base}}whitepaper/index.html">Whitepaper</a
+          ><a href="{{base}}wallet/index.html">Wallet</a
+          ><a href="{{base}}infer/index.html">AI Inference</a>
+        </div>
+        <div>
+          <h4>Community</h4>
+          <a href="https://github.com/Keryx-Labs" target="_blank" rel="noopener noreferrer">GitHub</a
+          ><a href="https://discord.gg/U9eDmBUKTF" target="_blank" rel="noopener noreferrer">Discord</a
+          ><a href="https://t.me/keryx_labs" target="_blank" rel="noopener noreferrer">Telegram</a
+          ><a href="https://x.com/Keryx_Labs" target="_blank" rel="noopener noreferrer">X</a>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>
