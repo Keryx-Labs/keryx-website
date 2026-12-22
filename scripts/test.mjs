@@ -84,6 +84,10 @@ async function checkPages(browser, size, width, height) {
     }
     if (id === 'stats') await page.selectOption('#country', { index: 1 });
     if (id === 'infer') {
+      await page.selectOption('#model', '1.00');
+      await page.fill('#priority', '0.2');
+      assert.equal(await page.textContent('#total'), '1.50 KRX');
+      await page.goto(url + path + '?daa=189350000');
       await page.selectOption('#model', '800');
       await page.fill('#prompt', '2000');
       await page.fill('#answer', '500');

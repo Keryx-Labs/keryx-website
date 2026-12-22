@@ -65,7 +65,38 @@ if (page === 'infer') {
   // Rate in 1e-10 USD per KRX; the initial network rate until the API reports one.
   let rate = 3800000;
   const krx = (sompi) => fmt(sompi / 1e8, 4) + ' KRX';
+  // First Contact height: fixed model prices below it, the dollar grid from it.
+  const GATE = 189350000;
+  const select = $('#model'),
+    grid = select.innerHTML;
+  let live = null;
+  function estimateFixed() {
+    const val = $('#priority'),
+      base = Number(select.value);
+    $('#minfee').textContent = base.toFixed(2) + ' KRX';
+    $('#netfee').textContent = '0.30 KRX';
+    $('#total').textContent =
+      val.value && val.validity.valid
+        ? (base + 0.3 + val.valueAsNumber).toLocaleString('en-US', {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 8,
+          }) + ' KRX'
+        : 'Enter a valid fee';
+  }
+  function setEra(daa) {
+    const now = daa >= GATE;
+    if (now === live) return;
+    live = now;
+    select.innerHTML = live ? grid : $('#models-h18').innerHTML;
+    $('#tokens').hidden = !live;
+    $('#fixed').hidden = live;
+    $('#rate').hidden = !live;
+    $('#minlabel').textContent = live ? 'Paid to miners' : 'Model minimum';
+    $('#feelabel').textContent = live ? 'Network fee, burned' : 'Network fee';
+    estimate();
+  }
   function estimate() {
+    if (!live) return estimateFixed();
     const prompt = $('#prompt'),
       answer = $('#answer');
     const valid = prompt.value && answer.value && prompt.validity.valid && answer.validity.valid;
@@ -87,9 +118,14 @@ if (page === 'infer') {
     $('#rate').textContent =
       '1 KRX = $' + (rate / 1e10).toFixed(5) + (live ? ' · network rate' : ' · initial network rate');
   }
-  $('#model').onchange = $('#prompt').oninput = $('#answer').oninput = estimate;
+  select.onchange = $('#prompt').oninput = $('#answer').oninput = $('#priority').oninput = estimate;
   showRate(false);
-  estimate();
+  const forced = Number(new URLSearchParams(location.search).get('daa'));
+  setEra(forced || snapshot.info.last_daa_score);
+  if (!forced)
+    api('info')
+      .then((info) => setEra(info.last_daa_score))
+      .catch(() => {});
   api('krx-rate')
     .then((r) => {
       if (!r.active || !(r.rate > 0)) return;

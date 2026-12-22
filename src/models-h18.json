@@ -1,0 +1,42 @@
+[
+  {
+    "name": "Kev 4B",
+    "task": "Agent decisions",
+    "fee": "0.50"
+  },
+  {
+    "name": "GLiDE 9B",
+    "task": "Long documents",
+    "fee": "1.00"
+  },
+  {
+    "name": "Gemma-4 26B A4B",
+    "task": "Fast reasoning",
+    "fee": "1.50"
+  },
+  {
+    "name": "Inkling 2 Mini",
+    "task": "Multi-pass reasoning",
+    "fee": "2.00"
+  },
+  {
+    "name": "Qwen3.8 27B TURBO",
+    "task": "Code and long context",
+    "fee": "2.50"
+  },
+  {
+    "name": "Ling 3.2 air",
+    "task": "Long-context analysis",
+    "fee": "2.75"
+  },
+  {
+    "name": "GLM-5.3 Flash",
+    "task": "Complex agent workflows",
+    "fee": "3.00"
+  },
+  {
+    "name": "DeepSeek-V4.1 Flash",
+    "task": "Large-scale inference",
+    "fee": "4.00"
+  }
+]

@@ -18,13 +18,20 @@
       <label for="model">Model</label
       ><select id="model">
         {{options}}</select
-      ><label for="prompt">Prompt tokens</label
-      ><input id="prompt" type="number" step="1" value="1000" min="1" max="60928" /><label for="answer"
-        >Answer tokens, up to 4,096</label
-      ><input id="answer" type="number" step="1" value="256" min="0" max="4096" />
+      ><template id="models-h18"> {{optionsH18}} </template>
+      <div id="tokens">
+        <label for="prompt">Prompt tokens</label
+        ><input id="prompt" type="number" step="1" value="1000" min="1" max="60928" /><label for="answer"
+          >Answer tokens, up to 4,096</label
+        ><input id="answer" type="number" step="1" value="256" min="0" max="4096" />
+      </div>
+      <div id="fixed" hidden>
+        <label for="priority">Optional priority fee in KRX</label
+        ><input id="priority" type="number" step="0.00000001" value="0" min="0" />
+      </div>
       <div class="breakdown">
-        <p>Paid to miners <b id="minfee"></b></p>
-        <p>Network fee, burned <b id="netfee"></b></p>
+        <p><span id="minlabel">Paid to miners</span> <b id="minfee"></b></p>
+        <p><span id="feelabel">Network fee, burned</span> <b id="netfee"></b></p>
         <p>Total <b role="status" id="total"></b></p>
       </div>
       <p class="note" id="rate"></p>

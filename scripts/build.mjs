@@ -40,6 +40,12 @@ function renderPages() {
       return `<option value="${usd}">${escape(name)} · ${escape(task)}</option>`;
     })
     .join('\n');
+  const optionsH18 = JSON.parse(read('models-h18.json'))
+    .map(({ name, task, fee }) => {
+      if (!/^\d+\.\d+$/.test(fee)) throw new Error('Unexpected fee for ' + name);
+      return `<option value="${fee}">${escape(name)} · ${escape(task)}</option>`;
+    })
+    .join('\n');
 
   for (const [page, meta] of Object.entries(pages)) {
     const base = page === 'home' ? './' : '../';
@@ -65,7 +71,7 @@ function renderPages() {
       original: meta.original
         ? `<a data-original="${page}" href="https://keryx-labs.com/${page}">Original view</a>`
         : '',
-      content: fill(read(`pages/${page}.html`), { models: rows, options }),
+      content: fill(read(`pages/${page}.html`), { models: rows, options, optionsH18 }),
     });
     const output = 'dist/' + directory(page);
     mkdirSync(output, { recursive: true });
