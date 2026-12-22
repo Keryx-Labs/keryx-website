@@ -94,6 +94,21 @@ export function build() {
     minify: true,
     outfile: 'dist/assets/optics.js',
   });
+  buildSync({
+    entryPoints: { 'wallet-app': 'src/app/wallet.tsx', 'chat-app': 'src/app/chat.tsx' },
+    bundle: true,
+    jsx: 'automatic',
+    alias: { '@': './src/app' },
+    define: {
+      'process.env.NODE_ENV': '"production"',
+      'process.env.NEXT_PUBLIC_API_URL': 'window.KERYX_ORIGIN',
+      'process.env.NEXT_PUBLIC_NETWORK': '""',
+    },
+    format: 'iife',
+    target: 'es2020',
+    minify: true,
+    outdir: 'dist/assets',
+  });
   cpSync('node_modules/three/LICENSE', 'dist/assets/three-LICENSE.txt');
   renderPages();
 }

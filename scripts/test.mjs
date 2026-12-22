@@ -93,10 +93,11 @@ async function checkPages(browser, size, width, height) {
       await page.fill('#answer', '500');
       assert.equal(await page.textContent('#total'), '0.1053 KRX · $0.000040');
     }
-    if (id === 'wallet' || id === 'infer') {
-      const target = await page.locator('[data-app]').getAttribute('href');
-      assert.equal(target, 'https://keryx-labs.com/' + id);
+    if (id === 'wallet') {
+      await page.locator('#wallet-app .kx-panel').waitFor();
+      assert.equal(await page.textContent('#wallet-app h1'), 'Keryx Wallet');
     }
+    if (id === 'infer') await page.locator('#chat-app .kx-panel').waitFor();
     if (id === 'compare') {
       await page.click('[data-view=mobile]');
       assert.equal(await page.getAttribute('[data-view=mobile]', 'aria-pressed'), 'true');

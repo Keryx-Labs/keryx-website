@@ -1,0 +1,655 @@
+import { useState, useEffect, useCallback } from "react";
+import { createRoot } from "react-dom/client";
+import { WalletProvider } from "@/context/WalletContext";
+import {
+  buildAndSignTx,
+  signEscrowDelegation,
+  sompiToKrx,
+  krxToSompi,
+  ADDRESS_PREFIX,
+  IS_TESTNET,
+  type Utxo,
+} from "@/lib/wallet";
+import { api, type UtxoEntry } from "@/lib/api";
+import { useWallet } from "@/context/WalletContext";
+import WalletUnlock from "@/components/WalletUnlock";
+import { minimumTxFeeSompi } from "@/lib/lineup";
+import v6 from "@/v6";
+
+// ── Shared primitives ─────────────────────────────────────────────────────────
+
+function Field({
+  label, value, onChange, placeholder, type = "text",
+}: {
+  label: string; value: string; onChange: (v: string) => void; placeholder?: string; type?: string;
+}) {
+  return (
+    <label className={v6.label}>
+      {label}
+      <input
+        type={type}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder={placeholder}
+        className={v6.input}
+        style={{ marginTop: 7 }}
+      />
+    </label>
+  );
+}
+
+function shortAddr(addr: string): string {
+  if (addr.length <= 20) return addr;
+  return addr.slice(0, 14) + "…" + addr.slice(-8);
+}
+
+function copyToClipboard(text: string) {
+  navigator.clipboard.writeText(text).catch(() => {});
+}
+
+// How many UTXOs to consolidate per compound transaction.
+// 80 inputs → compute_mass ≈ 89,600 — safely under the 100,000 limit.
+const COMPOUND_BATCH_SIZE = 80;
+// Fee per consolidation batch: always at least the mempool minimum.
+const COMPOUND_FEE_PER_INPUT  = 0;                  // mass cost is negligible vs flat minimum
+// Number of batches submitted in parallel before the next group.
+// Keep low to avoid flooding the indexer and stalling the live feed.
+const COMPOUND_PARALLEL       = 10;
+// How many UTXOs to fetch per round from the server.
+const COMPOUND_FETCH_LIMIT    = 2000;  // 25 batches × 80
+// Delay between parallel groups to let the node/indexer breathe.
+const COMPOUND_GROUP_DELAY_MS = 500;
+// Delay between rounds to let the mempool settle before re-fetching.
+const COMPOUND_ROUND_DELAY_MS = 4_000;
+
+/** Fees a consolidation of `count` UTXOs can cost at most. */
+interface CompoundCost { utxos: number; txs: number; rounds: number; feeSompi: number }
+
+/** Upper bound of a consolidation run: transactions, rounds and fees at `feeSompi` per transaction. */
+function compoundCost(count: number, feeSompi: number): CompoundCost {
+  let left = count, txs = 0, rounds = 0;
+  while (left > COMPOUND_BATCH_SIZE) {
+    const taken = Math.min(left, COMPOUND_FETCH_LIMIT);
+    const batches = Math.ceil(taken / COMPOUND_BATCH_SIZE);
+    txs += batches;
+    left += batches - taken;
+    rounds++;
+  }
+  return { utxos: count, txs, rounds, feeSompi: txs * feeSompi };
+}
+
+// ── Dashboard ─────────────────────────────────────────────────────────────────
+
+function Dashboard() {
+  const { wallet, disconnect } = useWallet();
+  const key = wallet!.key;
+
+  // Balance — refreshed every 15s (single u64, negligible bandwidth)
+  const [balanceSompi, setBalanceSompi]   = useState<number | null>(null);
+  const [lastDaaScore, setLastDaaScore]   = useState(0);
+  const [balLoading, setBalLoading]       = useState(true);
+  const [balanceError, setBalanceError]   = useState("");
+  const [addrCopied, setAddrCopied]       = useState(false);
+
+  // Escrow delegation (H6): the miner prints a public escrow key, this wallet signs that it works
+  // for this address. Nothing secret travels in either direction.
+  const [escrowKey, setEscrowKey] = useState("");
+  const [cert, setCert]           = useState("");
+  const [certError, setCertError] = useState("");
+  const [certCopied, setCertCopied] = useState(false);
+
+  const handleAuthoriseMiner = useCallback(() => {
+    setCertError("");
+    setCert("");
+    setCertCopied(false);
+    try {
+      setCert(signEscrowDelegation(escrowKey, key.privateKeyHex));
+    } catch (e) {
+      setCertError(e instanceof Error ? e.message : String(e));
+    }
+  }, [escrowKey, key.privateKeyHex]);
+  const [utxoCount, setUtxoCount]         = useState<number | null>(null);
+
+  // Send form
+  const [recipient, setRecipient]   = useState("");
+  const [amount, setAmount]         = useState("");
+  const [fee, setFee]               = useState("0.3");
+  useEffect(() => {
+    const min = String(minimumTxFeeSompi(lastDaaScore) / 1e8);
+    setFee((f) => (f === "0.3" && min !== "0.3" ? min : f));
+  }, [lastDaaScore]);
+  const [sendStatus, setSendStatus] = useState<"idle"|"loading-utxos"|"signing"|"broadcasting"|"success"|"error">("idle");
+  const [sendMsg, setSendMsg]       = useState("");
+  const [lastTxId, setLastTxId]     = useState("");
+
+  // Compound
+  const [compoundStatus, setCompoundStatus] = useState<"idle"|"loading"|"running"|"done"|"error">("idle");
+  const [compoundMsg, setCompoundMsg]       = useState("");
+  const [compoundProgress, setCompoundProgress] = useState({ done: 0, total: 0 });
+  // The cost shown before a run; accepting it caps what the run may spend.
+  const [compoundCostShown, setCompoundCostShown] = useState<CompoundCost | null>(null);
+  const [compoundAccepted, setCompoundAccepted]   = useState(false);
+  const [estimating, setEstimating]               = useState(false);
+
+  async function handleEstimate() {
+    setEstimating(true);
+    setCompoundMsg("");
+    setCompoundAccepted(false);
+    try {
+      const [{ count }, info] = await Promise.all([api.utxoCount(key.address), api.info()]);
+      setUtxoCount(count);
+      setCompoundCostShown(compoundCost(count, minimumTxFeeSompi(info?.last_daa_score ?? lastDaaScore)));
+      setCompoundStatus("idle");
+    } catch (e: unknown) {
+      setCompoundMsg(e instanceof Error ? e.message : String(e));
+      setCompoundStatus("error");
+    } finally {
+      setEstimating(false);
+    }
+  }
+
+  // ── Balance refresh (cheap — balance endpoint only) ──────────────────────────
+
+  const refreshBalance = useCallback(async () => {
+    setBalLoading(true);
+    setBalanceError("");
+    try {
+      const [bal, info] = await Promise.all([
+        api.balance(key.address),
+        api.info(),
+      ]);
+      setBalanceSompi(bal.balance_sompi);
+      setLastDaaScore(info.last_daa_score ?? 0);
+    } catch (e: unknown) {
+      const msg = e instanceof Error ? e.message : String(e);
+      setBalanceError(msg.includes("utxoindex")
+        ? "Node must be started with --utxoindex to query live balance."
+        : msg
+      );
+    } finally {
+      setBalLoading(false);
+    }
+  }, [key.address]);
+
+  // UTXO count: display-only, and counting forces the server to stream the
+  // address's whole UTXO set from the node. Fetched on load and after a
+  // send/compound — never on the 15s balance cycle.
+  const refreshUtxoCount = useCallback(async () => {
+    try {
+      const res = await api.utxoCount(key.address);
+      setUtxoCount(res.count);
+    } catch {
+      setUtxoCount(null);
+    }
+  }, [key.address]);
+
+  useEffect(() => {
+    refreshBalance();
+    refreshUtxoCount();
+    const id = setInterval(refreshBalance, 15_000);
+    return () => clearInterval(id);
+  }, [refreshBalance, refreshUtxoCount]);
+
+  function handleCopyAddr() {
+    copyToClipboard(key.address);
+    setAddrCopied(true);
+    setTimeout(() => setAddrCopied(false), 2000);
+  }
+
+  // ── Send (fetches UTXOs lazily, only on submit) ───────────────────────────────
+
+  async function handleSend() {
+    setSendStatus("loading-utxos");
+    setSendMsg("");
+    try {
+      const amountSompi = krxToSompi(amount);
+      const feeSompi    = krxToSompi(fee);
+      if (amountSompi <= 0) throw new Error("Invalid amount");
+      if (feeSompi < 0)     throw new Error("Invalid fee");
+      if (!/^keryx(test|sim|dev)?:/.test(recipient)) throw new Error("Invalid destination address (must start with keryx:/keryxtest:)");
+
+      const utxos = await api.utxos(key.address, COMPOUND_FETCH_LIMIT);
+      const walletUtxos: Utxo[] = utxos.map((u) => ({ ...u }));
+
+      setSendStatus("signing");
+      const { tx } = buildAndSignTx(
+        walletUtxos, recipient, amountSompi, feeSompi,
+        key.address, key.privateKeyHex, key.publicKeyHex, lastDaaScore
+      );
+
+      setSendStatus("broadcasting");
+      const result = await api.broadcast(tx);
+      setLastTxId(result.transaction_id);
+      setSendStatus("success");
+      setSendMsg("Transaction sent!");
+      setRecipient("");
+      setAmount("");
+      setTimeout(refreshBalance, 3000);
+      // Second count fetch lands past the server's 30s count cache, so the
+      // displayed count reflects the send once the node has processed it.
+      setTimeout(refreshUtxoCount, 3000);
+      setTimeout(refreshUtxoCount, 35_000);
+    } catch (e: unknown) {
+      setSendStatus("error");
+      setSendMsg(e instanceof Error ? e.message : String(e));
+    }
+  }
+
+  // ── Compound: consolidate UTXOs by batching sweep-to-self TXs ───────────────
+  //
+  // For addresses with millions of UTXOs (e.g. the R&D allocation address),
+  // we cannot fetch all UTXOs at once. Instead we run multiple rounds:
+  //   1. Fetch COMPOUND_FETCH_LIMIT oldest UTXOs from the server.
+  //   2. Consolidate them (split into batches of COMPOUND_BATCH_SIZE, broadcast
+  //      COMPOUND_PARALLEL batches in parallel).
+  //   3. Wait COMPOUND_ROUND_DELAY_MS for the mempool to settle, then repeat.
+  //   4. Stop when the server returns ≤ COMPOUND_BATCH_SIZE UTXOs
+  //      (wallet is already consolidated enough).
+
+  async function handleCompound() {
+    if (!compoundCostShown || !compoundAccepted) return;
+    const budget = compoundCostShown.feeSompi;
+    let spent = 0;
+    let capped = false;
+    setCompoundStatus("loading");
+    setCompoundMsg("");
+    setCompoundProgress({ done: 0, total: 0 });
+    try {
+      const info = await api.info();
+      const daaScore = info?.last_daa_score ?? lastDaaScore;
+
+      let totalBatches = 0;
+      let round = 0;
+      // Track UTXOs already broadcast this session to avoid double-spending when
+      // the indexer hasn't marked them spent yet (lag → same UTXO re-appears).
+      const spentKeys = new Set<string>();
+
+      while (true) {
+        // Fetch a capped slice of UTXOs — server sorts oldest-first so once
+        // a batch is confirmed (spent) the next call returns the following slice.
+        setCompoundStatus("loading");
+        setCompoundMsg(round === 0
+          ? "Fetching UTXOs…"
+          : `Round ${round} done. Waiting for mempool… (fetching next batch)`
+        );
+
+        const utxos = await api.utxos(key.address, COMPOUND_FETCH_LIMIT);
+        const daa = (await api.info())?.last_daa_score ?? daaScore;
+
+        // Filter out unconfirmed, immature coinbase, and already-spent UTXOs.
+        const mature = utxos.filter(
+          (u) => u.block_daa_score > 0
+            && !(u.is_coinbase && daa > 0 && u.block_daa_score + 1000 > daa)
+            && !spentKeys.has(`${u.transaction_id}:${u.index}`)
+        );
+
+        if (utxos.length < COMPOUND_FETCH_LIMIT && mature.length <= COMPOUND_BATCH_SIZE) {
+          // Server has no more UTXOs to give — wallet is fully consolidated.
+          break;
+        }
+
+        round++;
+
+        // Split into batches of COMPOUND_BATCH_SIZE
+        const batches: typeof mature[] = [];
+        for (let i = 0; i < mature.length; i += COMPOUND_BATCH_SIZE) {
+          batches.push(mature.slice(i, i + COMPOUND_BATCH_SIZE));
+        }
+
+        // Never spend more than the accepted cost.
+        const affordable = Math.floor((budget - spent) / minimumTxFeeSompi(daa));
+        if (affordable < batches.length) {
+          batches.length = Math.max(0, affordable);
+          capped = true;
+          if (batches.length === 0) break;
+        }
+
+        setCompoundProgress({ done: 0, total: batches.length });
+        setCompoundStatus("running");
+        setCompoundMsg(`Round ${round}: consolidating ${mature.length.toLocaleString("en-US")} UTXOs (${batches.length} batches)…`);
+
+        // Process batches in parallel groups of COMPOUND_PARALLEL
+        for (let i = 0; i < batches.length; i += COMPOUND_PARALLEL) {
+          const group = batches.slice(i, i + COMPOUND_PARALLEL);
+          await Promise.all(group.map(async (batch) => {
+            const feeSompi = minimumTxFeeSompi(daa) + batch.length * COMPOUND_FEE_PER_INPUT;
+            const totalIn  = batch.reduce((s, u) => s + u.amount_sompi, 0);
+            const outValue = totalIn - feeSompi;
+            if (outValue <= 0) return; // batch too small to cover fee, skip
+
+            const { tx } = buildAndSignTx(
+              batch.map((u) => ({ ...u })),
+              key.address,
+              outValue,
+              feeSompi,
+              key.address,
+              key.privateKeyHex,
+              key.publicKeyHex,
+              daa
+            );
+
+            try {
+              await api.broadcast(tx);
+            } catch (e: unknown) {
+              // "already accepted" means the tx went through on a previous attempt — treat as success.
+              const msg = e instanceof Error ? e.message : String(e);
+              if (!msg.includes("already accepted")) throw e;
+            }
+            // Mark UTXOs as spent so they're excluded from subsequent rounds.
+            batch.forEach((u) => spentKeys.add(`${u.transaction_id}:${u.index}`));
+            totalBatches++;
+            spent += feeSompi;
+            setCompoundProgress((p) => ({ ...p, done: p.done + 1 }));
+          }));
+
+          // Pause between parallel groups to let the indexer breathe.
+          if (i + COMPOUND_PARALLEL < batches.length) {
+            await new Promise((r) => setTimeout(r, COMPOUND_GROUP_DELAY_MS));
+          }
+        }
+
+        if (capped) break;
+        // Wait for the mempool to settle before the next round
+        await new Promise((r) => setTimeout(r, COMPOUND_ROUND_DELAY_MS));
+      }
+
+      const msg = round === 0
+        ? "Nothing to consolidate — wallet already has few UTXOs."
+        : `${capped ? "Stopped at the accepted cost" : "Done"} — ${totalBatches} transaction${totalBatches !== 1 ? "s" : ""} across ${round} round${round !== 1 ? "s" : ""}, ${sompiToKrx(spent)} KRX in fees.`;
+      setCompoundMsg(msg);
+      setCompoundCostShown(null);
+      setCompoundAccepted(false);
+      setCompoundStatus("done");
+      setTimeout(refreshBalance, 3000);
+      setTimeout(refreshUtxoCount, 3000);
+      setTimeout(refreshUtxoCount, 35_000);
+    } catch (e: unknown) {
+      setCompoundMsg(e instanceof Error ? e.message : String(e));
+      setCompoundStatus("error");
+    }
+  }
+
+  const sendBusy = sendStatus === "loading-utxos" || sendStatus === "signing" || sendStatus === "broadcasting";
+  const compoundBusy = compoundStatus === "loading" || compoundStatus === "running";
+  const minFeeKrx = minimumTxFeeSompi(lastDaaScore) / 1e8;
+
+  return (
+    <div className={v6.page}>
+      <div className={v6.hero}>
+        <div>
+          <div className={v6.eyebrow}>Keryx {IS_TESTNET ? "testnet" : "mainnet"}</div>
+          <h1>Keryx Wallet</h1>
+          <div className={v6.lead}>Manage KRX, consolidate mining payouts and authorise your miners.</div>
+        </div>
+        <button onClick={disconnect} className={`${v6.btn} ${v6.small} ${v6.danger}`}>Disconnect</button>
+      </div>
+
+      <div className={v6.grid}>
+        <div className={v6.stack}>
+          {/* Balance and address */}
+          <section className={v6.panel}>
+            <div className={v6.head}>
+              <h3>Balance</h3>
+              <button onClick={refreshBalance} className={`${v6.btn} ${v6.small}`}>Refresh</button>
+            </div>
+            {balLoading && balanceSompi === null ? (
+              <div className={v6.note}>Loading…</div>
+            ) : balanceError ? (
+              <div className={`${v6.notice} ${v6.error}`}>{balanceError}</div>
+            ) : (
+              <>
+                <div className={v6.value} style={{ marginTop: 18 }}>
+                  {sompiToKrx(balanceSompi ?? 0)} <small>KRX</small>
+                </div>
+                {utxoCount !== null && (
+                  <div className={v6.note}>
+                    {utxoCount.toLocaleString("en-US")} UTXOs
+                    {utxoCount >= COMPOUND_BATCH_SIZE && " · consolidation recommended"}
+                  </div>
+                )}
+              </>
+            )}
+            <span className={v6.label}>Your KRX address</span>
+            <div className={v6.code}>{key.address}</div>
+            <div className={v6.actions} style={{ marginTop: 14 }}>
+              <button onClick={handleCopyAddr} className={`${v6.btn} ${v6.small}`}>
+                {addrCopied ? "Copied" : "Copy address"}
+              </button>
+            </div>
+            <div className={v6.note}>Derivation path: m/44&apos;/111111&apos;/0&apos;/0/0</div>
+          </section>
+
+          {/* Send */}
+          <section className={v6.panel}>
+            <h3>Send KRX</h3>
+            <Field label="Destination address" value={recipient} onChange={setRecipient} placeholder={`${ADDRESS_PREFIX}:q...`} />
+            <div className={v6.row}>
+              <Field label="Amount in KRX" value={amount} onChange={setAmount} placeholder="0.001" type="number" />
+              <Field label="Fee in KRX" value={fee} onChange={setFee} placeholder={String(minFeeKrx)} type="number" />
+            </div>
+
+            {sendStatus === "success" && (
+              <div className={v6.notice}>
+                {sendMsg}
+                {lastTxId && (
+                  <div>
+                    Transaction: <a href={`../detail/index.html?tx=${lastTxId}`}>{lastTxId}</a>
+                  </div>
+                )}
+              </div>
+            )}
+            {sendStatus === "error" && <div className={`${v6.notice} ${v6.error}`}>Error: {sendMsg}</div>}
+
+            <button
+              onClick={handleSend}
+              disabled={sendBusy || !recipient || !amount}
+              className={`${v6.btn} ${v6.primary} ${v6.block}`}
+            >
+              {sendStatus === "loading-utxos" && "Loading UTXOs…"}
+              {sendStatus === "signing"       && "Signing…"}
+              {sendStatus === "broadcasting"  && "Broadcasting…"}
+              {!sendBusy                      && "Send"}
+            </button>
+            <div className={v6.note}>Minimum fee: {minFeeKrx} KRX. UTXOs are fetched only when you send.</div>
+          </section>
+        </div>
+
+        <div className={v6.stack}>
+          {/* Consolidate UTXOs */}
+          <section className={v6.panel}>
+            <h3>Consolidate UTXOs</h3>
+            <p>
+              Combines your many small UTXOs by sending them back to yourself, {COMPOUND_BATCH_SIZE} per
+              transaction. Handy for mining payouts: it fixes slow sends and oversized transactions.
+            </p>
+
+            {compoundCostShown && !compoundBusy && (
+              compoundCostShown.txs === 0 ? (
+                <div className={v6.notice}>Nothing to consolidate: this wallet already holds few UTXOs.</div>
+              ) : (
+                <>
+                  <div className={v6.breakdown}>
+                    <div>UTXOs to sweep <b>{compoundCostShown.utxos.toLocaleString("en-US")}</b></div>
+                    <div>Transactions needed <b>{compoundCostShown.txs.toLocaleString("en-US")}</b></div>
+                    <div>Rounds <b>{compoundCostShown.rounds}</b></div>
+                    <div className={v6.total}>Total network fee <b>{sompiToKrx(compoundCostShown.feeSompi)} KRX</b></div>
+                  </div>
+                  <div className={v6.note}>
+                    An upper bound: immature mining rewards are skipped, so the real total can be lower.
+                    Each transaction pays the network minimum of {minFeeKrx} KRX.
+                  </div>
+                  <label className={v6.check}>
+                    <input
+                      type="checkbox"
+                      checked={compoundAccepted}
+                      onChange={(e) => setCompoundAccepted(e.target.checked)}
+                    />
+                    I accept paying up to {sompiToKrx(compoundCostShown.feeSompi)} KRX in network fees.
+                  </label>
+                </>
+              )
+            )}
+
+            {compoundStatus === "running" && (
+              <div className={v6.progress}>
+                <span
+                  style={{
+                    width: compoundProgress.total > 0
+                      ? `${(compoundProgress.done / compoundProgress.total) * 100}%`
+                      : "0%",
+                  }}
+                />
+              </div>
+            )}
+
+            {compoundMsg && (
+              <div className={`${v6.notice} ${compoundStatus === "error" ? v6.error : ""}`}>{compoundMsg}</div>
+            )}
+
+            <div className={v6.actions}>
+              {compoundCostShown && compoundCostShown.txs > 0 ? (
+                <>
+                  <button
+                    onClick={handleCompound}
+                    disabled={compoundBusy || !compoundAccepted}
+                    className={`${v6.btn} ${v6.primary}`}
+                    title={compoundAccepted ? undefined : "Accept the fee to continue"}
+                  >
+                    {compoundStatus === "loading" && "Fetching…"}
+                    {compoundStatus === "running" && `${compoundProgress.done}/${compoundProgress.total}`}
+                    {!compoundBusy && "Consolidate"}
+                  </button>
+                  <button
+                    onClick={() => { setCompoundCostShown(null); setCompoundAccepted(false); }}
+                    disabled={compoundBusy}
+                    className={v6.btn}
+                  >
+                    Cancel
+                  </button>
+                </>
+              ) : (
+                <button onClick={handleEstimate} disabled={estimating || compoundBusy} className={v6.btn}>
+                  {estimating ? "Estimating…" : "Estimate what this will cost"}
+                </button>
+              )}
+            </div>
+          </section>
+
+          {/* Authorise a miner */}
+          <section className={v6.panel}>
+            <h3>Authorise a miner</h3>
+            <p>
+              A miner must prove it works for your address. Paste the escrow key it prints at startup:
+              signed once, valid as long as you keep that pair.
+            </p>
+            <Field label="Escrow key printed by the miner, 64 hex" value={escrowKey} onChange={setEscrowKey} placeholder="66aef947…" />
+            <div className={v6.actions}>
+              <button onClick={handleAuthoriseMiner} disabled={escrowKey.trim().length === 0} className={v6.btn}>
+                Authorise
+              </button>
+            </div>
+
+            {certError && <div className={`${v6.notice} ${v6.error}`}>{certError}</div>}
+
+            {cert && (
+              <>
+                <span className={v6.label}>Add this to your miner, nothing else changes</span>
+                <div className={v6.code}>--escrow-cert {cert}</div>
+                <div className={v6.actions} style={{ marginTop: 14 }}>
+                  <button
+                    onClick={() => { copyToClipboard(`--escrow-cert ${cert}`); setCertCopied(true); }}
+                    className={`${v6.btn} ${v6.small}`}
+                  >
+                    {certCopied ? "Copied" : "Copy"}
+                  </button>
+                </div>
+                <div className={v6.note}>
+                  Mine to {key.address.slice(0, 14)}…{key.address.slice(-6)}: the cert only verifies against it.
+                </div>
+              </>
+            )}
+          </section>
+        </div>
+      </div>
+
+      <TxHistory address={key.address} />
+    </div>
+  );
+}
+
+// ── TX history ─────────────────────────────────────────────────────────────────
+
+const TX_PAGE_SIZE = 10;
+
+function TxHistory({ address }: { address: string }) {
+  const [txs, setTxs]     = useState<Array<{ tx_id: string; amount_sompi: number; daa_score: number }>>([]);
+  const [total, setTotal] = useState<number | null>(0);
+  const [page, setPage]   = useState(0);
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    setLoading(true);
+    api.address(address, TX_PAGE_SIZE, page * TX_PAGE_SIZE)
+      .then((info) => { setTxs(info.transactions); setTotal(info.total_tx_count); })
+      .catch(() => {})
+      .finally(() => setLoading(false));
+  }, [address, page]);
+
+  // Hide on genuinely-empty wallets only — never because the count is still
+  // computing (total === null on whale addresses, which still have txs to show).
+  if (txs.length === 0 && !loading) return null;
+  // The API serves offsets up to 1 000.
+  const totalPages = total !== null && total > 0 ? Math.min(1_000 / TX_PAGE_SIZE + 1, Math.ceil(total / TX_PAGE_SIZE)) : 1;
+
+  return (
+    <section className={`${v6.panel} ${v6.wide}`}>
+      <div className={v6.head}>
+        <h3>Transaction history</h3>
+        {total !== null && total > 0 && <span className={v6.note} style={{ margin: 0 }}>{total.toLocaleString("en-US")} txs</span>}
+      </div>
+      <div className={v6.list}>
+        {loading ? (
+          <div className={v6.note}>Loading…</div>
+        ) : txs.map((t) => {
+          const s = sompiToKrx(t.amount_sompi);
+          const neg = s.startsWith("-");
+          return (
+            <div key={t.tx_id}>
+              <a href={`../detail/index.html?tx=${t.tx_id}`}>{shortAddr(t.tx_id)}</a>
+              <span className={neg ? v6.out : v6.in}>{neg ? "−" : "+"}{neg ? s.slice(1) : s} KRX</span>
+            </div>
+          );
+        })}
+      </div>
+      {totalPages > 1 && (
+        <div className={v6.pager}>
+          <button onClick={() => setPage((p) => Math.max(0, p - 1))} disabled={page === 0} className={`${v6.btn} ${v6.small}`}>
+            Prev
+          </button>
+          <span>Page {page + 1} / {totalPages}</span>
+          <button
+            onClick={() => setPage((p) => Math.min(totalPages - 1, p + 1))}
+            disabled={page >= totalPages - 1}
+            className={`${v6.btn} ${v6.small}`}
+          >
+            Next
+          </button>
+        </div>
+      )}
+    </section>
+  );
+}
+
+// ── Page ───────────────────────────────────────────────────────────────────────
+
+function WalletPage() {
+  const { wallet } = useWallet();
+
+  return wallet ? <Dashboard /> : <WalletUnlock page />;
+}
+
+createRoot(document.getElementById("wallet-app")!).render(
+  <WalletProvider>
+    <WalletPage />
+  </WalletProvider>,
+);

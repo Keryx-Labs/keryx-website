@@ -22,14 +22,14 @@
   "wallet": {
     "nav": "Wallet",
     "title": "Wallet",
-    "description": "Access the Keryx web wallet and official wallet software.",
-    "scripts": ["optics", "exhibits"]
+    "description": "Manage KRX, consolidate mining payouts and authorise your miners.",
+    "scripts": ["wallet-app"]
   },
   "infer": {
     "nav": "AI Inference",
     "title": "AI inference",
-    "description": "Compare model fees and access Keryx Chat.",
-    "scripts": ["optics", "exhibits"]
+    "description": "Ask a Keryx model in an encrypted chat and estimate request costs.",
+    "scripts": ["optics", "exhibits", "chat-app"]
   },
   "stats": {
     "nav": "Stats",
