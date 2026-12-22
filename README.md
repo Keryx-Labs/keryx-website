@@ -34,7 +34,7 @@ Tests use Google Chrome. Set `CHROME_PATH` to a local Chrome or Chromium executa
 | Route metadata, navigation order and page scripts | [src/pages.json](src/pages.json) |
 | Page content | [src/pages/](src/pages) · one HTML fragment per route |
 | Palette, type and V6 overrides | [brand.css](src/assets/brand.css), loaded after the base and earlier component styles |
-| Model names and fees on Home and AI Inference | [src/models.json](src/models.json) |
+| Model names and prices on Home and AI Inference | [src/models.json](src/models.json) |
 | Home animation | [sculpture.js](src/assets/sculpture.js) |
 | Three.js objects, shaders and DAG blocks | [src/optics.js](src/optics.js), bundled by esbuild |
 | Block selection, camera, feed and Explorer | [dag.js](src/assets/dag.js), [stream.js](src/assets/stream.js), [network.js](src/assets/network.js) |

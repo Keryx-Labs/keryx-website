@@ -26,18 +26,18 @@ function renderPages() {
   const models = JSON.parse(read('models.json'));
   const rows = models
     .map(
-      ({ name, task, memory, fee, reward, quant, flag }) =>
+      ({ name, task, memory, usd, reward, quant, flag }) =>
         '<tr>' +
-        [name, task, memory, fee, reward, quant, flag]
+        [name, task, memory, '$' + (usd / 1e5).toFixed(3), reward, quant, flag]
           .map((value) => '<td>' + escape(value) + '</td>')
           .join('') +
         '</tr>',
     )
     .join('\n');
   const options = models
-    .map(({ name, task, fee }) => {
-      if (!/^\d+\.\d+ KRX$/.test(fee)) throw new Error('Unexpected fee for ' + name);
-      return `<option value="${fee.split(' ')[0]}">${escape(name)} · ${escape(task)}</option>`;
+    .map(({ name, task, usd }) => {
+      if (!Number.isInteger(usd) || usd <= 0) throw new Error('Unexpected price for ' + name);
+      return `<option value="${usd}">${escape(name)} · ${escape(task)}</option>`;
     })
     .join('\n');
 

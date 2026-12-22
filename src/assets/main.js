@@ -62,20 +62,42 @@ if ($('[data-app]')) {
   }
 }
 if (page === 'infer') {
+  // Rate in 1e-10 USD per KRX; the initial network rate until the API reports one.
+  let rate = 3800000;
+  const krx = (sompi) => fmt(sompi / 1e8, 4) + ' KRX';
   function estimate() {
-    const val = $('#priority'),
-      base = Number($('#model').value);
-    $('#minfee').textContent = base.toFixed(2) + ' KRX';
-    $('#total').textContent =
-      val.value && val.validity.valid
-        ? (base + 0.3 + val.valueAsNumber).toLocaleString('en-US', {
-            minimumFractionDigits: 2,
-            maximumFractionDigits: 8,
-          }) + ' KRX'
-        : 'Enter a valid fee';
+    const prompt = $('#prompt'),
+      answer = $('#answer');
+    const valid = prompt.value && answer.value && prompt.validity.valid && answer.validity.valid;
+    const fits = valid && prompt.valueAsNumber + answer.valueAsNumber + 512 <= 65536;
+    if (!fits) {
+      $('#minfee').textContent = $('#netfee').textContent = '—';
+      $('#total').textContent = valid ? 'Over the 64k context' : 'Enter valid token counts';
+      return;
+    }
+    // A request pays for at least 1,000 prompt tokens; an answer token costs six prompt tokens.
+    const units = Math.max(prompt.valueAsNumber, 1000) + answer.valueAsNumber * 6;
+    const price = Math.ceil((Number($('#model').value) * units * 1e7) / rate);
+    const fee = Math.ceil(price / 10);
+    $('#minfee').textContent = krx(price - fee);
+    $('#netfee').textContent = krx(fee);
+    $('#total').textContent = krx(price) + ' · $' + ((price * rate) / 1e18).toFixed(6);
   }
-  $('#model').onchange = $('#priority').oninput = estimate;
+  function showRate(live) {
+    $('#rate').textContent =
+      '1 KRX = $' + (rate / 1e10).toFixed(5) + (live ? ' · network rate' : ' · initial network rate');
+  }
+  $('#model').onchange = $('#prompt').oninput = $('#answer').oninput = estimate;
+  showRate(false);
   estimate();
+  api('krx-rate')
+    .then((r) => {
+      if (!r.active || !(r.rate > 0)) return;
+      rate = r.rate;
+      showRate(true);
+      estimate();
+    })
+    .catch(() => {});
 }
 function updateMetrics(info, saved) {
   const values = {
