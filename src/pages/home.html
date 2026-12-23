@@ -800,12 +800,14 @@
       <ul>
         <li>
           ☐ Model split: a large model cut into slices served by several miners, each holding one slice
-          in VRAM, so the network serves models no single card can hold; a first experiment has measured
-          per-token latency across miners on a small model
+          in VRAM, so the network serves models no single card can hold. It already works on testnet,
+          where DeepSeek-V4-Flash answered across six machines, but it is still slow: the work now is on
+          latency
         </li>
         <li>
           ☐ VRAM pooling: the cards of one rig combined to hold a single model larger than any of them,
-          for mining and for serving
+          for mining and for serving. It already works for serving on testnet, where Qwen3-32B answered
+          on a rig of six 8 GB cards, but it is still slow: the work now is on latency
         </li>
       </ul>
     </details>

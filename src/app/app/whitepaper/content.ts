@@ -711,8 +711,8 @@ These protections, combined with a configurable inbound peer limit (\`--maxinpee
 Bridges ship last, once the inference layer is feature-complete: a cross-chain oracle is only useful when there is a rich, scalable inference network behind it to call.
 
 ### Phase 7 — R&D: Model Split & VRAM Pooling *(Research)*
-- [ ] Model split: a large model cut into slices served by several miners, each holding one slice in VRAM, so the network serves models no single card can hold; a first experiment has measured per-token latency across miners on a small model
-- [ ] VRAM pooling: the cards of one rig combined to hold a single model larger than any of them, for mining and for serving
+- [ ] Model split: a large model cut into slices served by several miners, each holding one slice in VRAM, so the network serves models no single card can hold. It already works on testnet, where DeepSeek-V4-Flash answered across six machines, but it is still slow: the work now is on latency
+- [ ] VRAM pooling: the cards of one rig combined to hold a single model larger than any of them, for mining and for serving. It already works for serving on testnet, where Qwen3-32B answered on a rig of six 8 GB cards, but it is still slow: the work now is on latency
 
 ---
 
