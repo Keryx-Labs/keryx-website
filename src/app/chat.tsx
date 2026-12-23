@@ -168,6 +168,10 @@ function elapsed(ms: number): string {
 }
 
 const markdownComponents = {
+  // A remote image would tell its host who reads the answer.
+  img: (props: React.ComponentProps<"img">) => (
+    <a className="underline" target="_blank" rel="noopener noreferrer" href={typeof props.src === "string" ? props.src : undefined}>{props.alt || "image"}</a>
+  ),
   p: (props: React.ComponentProps<"p">) => <p className="mb-3 last:mb-0" {...props} />,
   ul: (props: React.ComponentProps<"ul">) => <ul className="list-disc pl-5 mb-3 last:mb-0" {...props} />,
   ol: (props: React.ComponentProps<"ol">) => <ol className="list-decimal pl-5 mb-3 last:mb-0" {...props} />,
