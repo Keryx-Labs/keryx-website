@@ -37,7 +37,7 @@
 }
 .kx-lead {
   max-width: 34em;
-  font-family: var(--font-sans), Inter, system-ui, sans-serif;
+  font-family: var(--sans);
   font-size: 1.04rem;
   font-weight: 360;
   line-height: 1.75;
@@ -67,16 +67,23 @@
   background: var(--mx-surface);
 }
 .kx-panel h3 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
   margin: 0;
-  font-size: 1.16rem;
-  font-weight: 700;
-  line-height: 1.4;
-  letter-spacing: -0.01em;
-  color: var(--fg);
+  font: 650 clamp(0.87rem, 1.18vw, 1.08rem) / 1.5 var(--mono);
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--mx-text);
+}
+.kx-panel h3::before {
+  content: '';
+  border-block: 4px solid transparent;
+  border-left: 6px solid var(--mx-green);
 }
 .kx-panel p {
   margin: 14px 0 0;
-  font-family: var(--font-sans), Inter, system-ui, sans-serif;
+  font-family: var(--sans);
   font-weight: 360;
   line-height: 1.75;
   color: var(--grey);
@@ -199,7 +206,7 @@
 
 .kx-note {
   margin: 14px 0 0;
-  font-family: var(--font-mono), monospace;
+  font-family: var(--mono);
   font-size: 0.78rem;
   line-height: 1.5;
   color: var(--grey);
@@ -253,7 +260,7 @@
   align-items: flex-start;
   gap: 10px;
   margin-top: 18px;
-  font-family: var(--font-sans), Inter, system-ui, sans-serif;
+  font-family: var(--sans);
   font-size: 0.93rem;
   line-height: 1.5;
   color: var(--fg);
@@ -327,6 +334,76 @@
   }
 }
 
+/* Gateway */
+.kx-even {
+  align-items: stretch;
+}
+#gateway-app {
+  font-size: 15px;
+  --fg: #b9f0c5;
+  --grey: #82c791;
+}
+.kx-status {
+  display: inline-block;
+  margin-top: 14px;
+  padding: 3px 9px;
+  border: 1px solid var(--mx-border);
+  border-radius: 5px;
+  font: 500 11px/1.6 var(--mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--mx-dim);
+}
+.kx-statusOpen {
+  border-color: var(--mx-fill);
+  color: var(--mx-bright);
+}
+.kx-stepTitle {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+}
+.kx-stepTitle i {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--mx-fill);
+  border-radius: 50%;
+  font: 700 14px var(--mono);
+  color: var(--mx-bright);
+}
+.kx-stepTitle h3::before {
+  display: none;
+}
+.kx-codeBox {
+  margin-top: 20px;
+  border: 1px solid var(--mx-border);
+  border-radius: 9px;
+  background: var(--mx-bg);
+  overflow: hidden;
+}
+.kx-codeHead {
+  display: flex;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 9px 15px;
+  border-bottom: 1px solid var(--mx-border);
+  font: 12px/1.6 var(--mono);
+  color: var(--mx-dim);
+}
+.kx-codeHead button {
+  color: var(--mx-green);
+}
+.kx-codeBox pre {
+  margin: 0;
+  padding: 13px 15px;
+  font: 12.5px/1.65 var(--mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--mx-text);
+}
+
 /* Chat */
 .kx-chat {
   --fg: #b9f0c5;
@@ -365,7 +442,7 @@
   color: var(--fg);
 }
 .kx-answer {
-  font-family: var(--font-sans), Inter, system-ui, sans-serif;
+  font-family: var(--sans);
   font-size: 1rem;
   line-height: 1.75;
   word-break: break-word;
@@ -387,7 +464,7 @@
 .kx-empty div {
   max-width: 36em;
   margin: 8px auto 0;
-  font-family: var(--font-sans), Inter, system-ui, sans-serif;
+  font-family: var(--sans);
   line-height: 1.75;
   color: var(--grey);
 }
@@ -413,8 +490,9 @@
 .kx-check input {
   padding: 0;
 }
-.kx-page {
-  width: min(86%, 1240px);
+#wallet-app .kx-page {
+  width: 100%;
+  padding-bottom: 0;
 }
 
 /* Chat frame and the utility classes its markup uses. */
@@ -422,6 +500,7 @@
   margin-bottom: 26px;
 }
 .kx-chatbox {
+  display: flex;
   height: min(78vh, 860px);
   border: 1px solid var(--mx-border);
   border-radius: 16px;
@@ -719,4 +798,10 @@
 }
 .kx-app .kx-select {
   width: auto;
+  min-width: 0;
+  max-width: 100%;
+}
+.kx-app header label {
+  min-width: 0;
+  max-width: 100%;
 }

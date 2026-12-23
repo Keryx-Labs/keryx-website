@@ -13,6 +13,7 @@
 
 import { createContext, useContext, useState } from "react";
 import { createMnemonic, isValidMnemonic, deriveKey, IS_TESTNET } from "@/lib/wallet";
+import WalletSoftware from "@/components/WalletSoftware";
 import v6 from "@/v6";
 import { useWallet } from "@/context/WalletContext";
 
@@ -109,7 +110,10 @@ function Screen({ title, lead, onBack, children }: { title: string; lead: string
         </div>
         {back}
       </div>
-      <div className={v6.stack} style={{ maxWidth: 640 }}>{children}</div>
+      <div className={v6.grid}>
+        <div className={v6.stack}>{children}</div>
+        <WalletSoftware />
+      </div>
     </div>
   );
 }
@@ -306,11 +310,13 @@ function UnlockScreen() {
     if (!password || loading) return;
     setLoading(true);
     setError("");
-    const ok = await unlock(password);
-    if (!ok) {
+    try {
+      if (await unlock(password)) return;
       setError("Wrong password.");
-      setLoading(false);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
     }
+    setLoading(false);
   }
 
   return (

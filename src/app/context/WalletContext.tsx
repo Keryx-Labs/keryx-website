@@ -73,8 +73,8 @@ export function WalletProvider({ children }: { children: ReactNode }) {
   }, [wallet]);
 
   const setup = useCallback(async (mnemonic: string, password: string) => {
-    await saveSession(mnemonic, password);
     const key = deriveKey(mnemonic);
+    await saveSession(mnemonic, password);
     setWallet({ key, mnemonic });
     setSessionExists(true);
   }, []);

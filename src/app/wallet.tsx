@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import { WalletProvider } from "@/context/WalletContext";
 import {
@@ -13,7 +13,8 @@ import {
 import { api, type UtxoEntry } from "@/lib/api";
 import { useWallet } from "@/context/WalletContext";
 import WalletUnlock from "@/components/WalletUnlock";
-import { minimumTxFeeSompi } from "@/lib/lineup";
+import { transactionFeeSompi } from "@/lib/lineup";
+import WalletSoftware from "@/components/WalletSoftware";
 import v6 from "@/v6";
 
 // ── Shared primitives ─────────────────────────────────────────────────────────
@@ -50,8 +51,6 @@ function copyToClipboard(text: string) {
 // How many UTXOs to consolidate per compound transaction.
 // 80 inputs → compute_mass ≈ 89,600 — safely under the 100,000 limit.
 const COMPOUND_BATCH_SIZE = 80;
-// Fee per consolidation batch: always at least the mempool minimum.
-const COMPOUND_FEE_PER_INPUT  = 0;                  // mass cost is negligible vs flat minimum
 // Number of batches submitted in parallel before the next group.
 // Keep low to avoid flooding the indexer and stalling the live feed.
 const COMPOUND_PARALLEL       = 10;
@@ -62,20 +61,28 @@ const COMPOUND_GROUP_DELAY_MS = 500;
 // Delay between rounds to let the mempool settle before re-fetching.
 const COMPOUND_ROUND_DELAY_MS = 4_000;
 
-/** Fees a consolidation of `count` UTXOs can cost at most. */
+/** What a consolidation is expected to take; its fee is the most a run may spend. */
 interface CompoundCost { utxos: number; txs: number; rounds: number; feeSompi: number }
 
-/** Upper bound of a consolidation run: transactions, rounds and fees at `feeSompi` per transaction. */
-function compoundCost(count: number, feeSompi: number): CompoundCost {
-  let left = count, txs = 0, rounds = 0;
+/** Batches of at least two UTXOs out of `count`. */
+function batchSizes(count: number): number[] {
+  const sizes = Array<number>(Math.floor(count / COMPOUND_BATCH_SIZE)).fill(COMPOUND_BATCH_SIZE);
+  if (count % COMPOUND_BATCH_SIZE > 1) sizes.push(count % COMPOUND_BATCH_SIZE);
+  return sizes;
+}
+
+/** Expected transactions, rounds and fees of a consolidation at the height `daa`. */
+function compoundCost(count: number, daa: number): CompoundCost {
+  let left = count, txs = 0, rounds = 0, feeSompi = 0;
   while (left > COMPOUND_BATCH_SIZE) {
     const taken = Math.min(left, COMPOUND_FETCH_LIMIT);
-    const batches = Math.ceil(taken / COMPOUND_BATCH_SIZE);
-    txs += batches;
-    left += batches - taken;
+    const sizes = batchSizes(taken);
+    txs += sizes.length;
+    feeSompi += sizes.reduce((sum, n) => sum + transactionFeeSompi(daa, n, 1), 0);
+    left -= sizes.reduce((sum, n) => sum + n - 1, 0);
     rounds++;
   }
-  return { utxos: count, txs, rounds, feeSompi: txs * feeSompi };
+  return { utxos: count, txs, rounds, feeSompi };
 }
 
 // ── Dashboard ─────────────────────────────────────────────────────────────────
@@ -113,11 +120,10 @@ function Dashboard() {
   // Send form
   const [recipient, setRecipient]   = useState("");
   const [amount, setAmount]         = useState("");
-  const [fee, setFee]               = useState("0.3");
-  useEffect(() => {
-    const min = String(minimumTxFeeSompi(lastDaaScore) / 1e8);
-    setFee((f) => (f === "0.3" && min !== "0.3" ? min : f));
-  }, [lastDaaScore]);
+  // Empty = the network minimum.
+  const [fee, setFee]               = useState("");
+  const [review, setReview]         = useState<{ tx: ReturnType<typeof buildAndSignTx>["tx"]; to: string; amountSompi: number; feeSompi: number } | null>(null);
+  useEffect(() => setReview(null), [recipient, amount, fee]);
   const [sendStatus, setSendStatus] = useState<"idle"|"loading-utxos"|"signing"|"broadcasting"|"success"|"error">("idle");
   const [sendMsg, setSendMsg]       = useState("");
   const [lastTxId, setLastTxId]     = useState("");
@@ -130,6 +136,10 @@ function Dashboard() {
   const [compoundCostShown, setCompoundCostShown] = useState<CompoundCost | null>(null);
   const [compoundAccepted, setCompoundAccepted]   = useState(false);
   const [estimating, setEstimating]               = useState(false);
+  // Set by Stop, and when the wallet closes: the run ends after the group in flight.
+  const compoundStop = useRef(false);
+  const [compoundStopping, setCompoundStopping]   = useState(false);
+  useEffect(() => () => { compoundStop.current = true; }, []);
 
   async function handleEstimate() {
     setEstimating(true);
@@ -138,7 +148,7 @@ function Dashboard() {
     try {
       const [{ count }, info] = await Promise.all([api.utxoCount(key.address), api.info()]);
       setUtxoCount(count);
-      setCompoundCostShown(compoundCost(count, minimumTxFeeSompi(info?.last_daa_score ?? lastDaaScore)));
+      setCompoundCostShown(compoundCost(count, info?.last_daa_score ?? lastDaaScore));
       setCompoundStatus("idle");
     } catch (e: unknown) {
       setCompoundMsg(e instanceof Error ? e.message : String(e));
@@ -198,38 +208,61 @@ function Dashboard() {
 
   // ── Send (fetches UTXOs lazily, only on submit) ───────────────────────────────
 
-  async function handleSend() {
+  async function handleReview() {
     setSendStatus("loading-utxos");
     setSendMsg("");
     try {
       const amountSompi = krxToSompi(amount);
-      const feeSompi    = krxToSompi(fee);
-      if (amountSompi <= 0) throw new Error("Invalid amount");
-      if (feeSompi < 0)     throw new Error("Invalid fee");
-      if (!/^keryx(test|sim|dev)?:/.test(recipient)) throw new Error("Invalid destination address (must start with keryx:/keryxtest:)");
+      const typedFee    = fee.trim() === "" ? null : krxToSompi(fee);
+      if (!(amountSompi > 0)) throw new Error("Invalid amount");
+      if (typedFee !== null && !(typedFee >= 0)) throw new Error("Invalid fee");
+      if (!recipient.startsWith(`${ADDRESS_PREFIX}:`)) throw new Error(`Invalid destination address (must start with ${ADDRESS_PREFIX}:)`);
 
-      const utxos = await api.utxos(key.address, COMPOUND_FETCH_LIMIT);
+      const [utxos, info] = await Promise.all([api.utxos(key.address, COMPOUND_FETCH_LIMIT), api.info()]);
       const walletUtxos: Utxo[] = utxos.map((u) => ({ ...u }));
+      const daa = info?.last_daa_score ?? lastDaaScore;
 
       setSendStatus("signing");
-      const { tx } = buildAndSignTx(
-        walletUtxos, recipient, amountSompi, feeSompi,
-        key.address, key.privateKeyHex, key.publicKeyHex, lastDaaScore
-      );
+      // The minimum follows the number of inputs, which can grow with the fee.
+      let feeSompi = typedFee ?? transactionFeeSompi(daa, 1, 2);
+      for (;;) {
+        const { tx } = buildAndSignTx(
+          walletUtxos, recipient, amountSompi, feeSompi,
+          key.address, key.privateKeyHex, key.publicKeyHex, daa
+        );
+        const minimum = transactionFeeSompi(daa, tx.inputs.length, tx.outputs.length);
+        if (feeSompi >= minimum) {
+          setReview({ tx, to: recipient, amountSompi, feeSompi });
+          break;
+        }
+        if (typedFee !== null) throw new Error(`The network asks for at least ${sompiToKrx(minimum)} KRX of fee for this transaction. Leave the fee empty to use the minimum.`);
+        feeSompi = minimum;
+      }
+      setSendStatus("idle");
+    } catch (e: unknown) {
+      setSendStatus("error");
+      setSendMsg(e instanceof Error ? e.message : String(e));
+    }
+  }
 
-      setSendStatus("broadcasting");
-      const result = await api.broadcast(tx);
+  async function handleSend() {
+    if (!review) return;
+    setSendStatus("broadcasting");
+    try {
+      const result = await api.broadcast(review.tx);
       setLastTxId(result.transaction_id);
       setSendStatus("success");
       setSendMsg("Transaction sent!");
       setRecipient("");
       setAmount("");
+      setReview(null);
       setTimeout(refreshBalance, 3000);
       // Second count fetch lands past the server's 30s count cache, so the
       // displayed count reflects the send once the node has processed it.
       setTimeout(refreshUtxoCount, 3000);
       setTimeout(refreshUtxoCount, 35_000);
     } catch (e: unknown) {
+      setReview(null);
       setSendStatus("error");
       setSendMsg(e instanceof Error ? e.message : String(e));
     }
@@ -250,7 +283,10 @@ function Dashboard() {
     if (!compoundCostShown || !compoundAccepted) return;
     const budget = compoundCostShown.feeSompi;
     let spent = 0;
-    let capped = false;
+    let idle = 0;
+    let ended: "done" | "capped" | "stopped" = "done";
+    compoundStop.current = false;
+    setCompoundStopping(false);
     setCompoundStatus("loading");
     setCompoundMsg("");
     setCompoundProgress({ done: 0, total: 0 });
@@ -273,6 +309,7 @@ function Dashboard() {
           : `Round ${round} done. Waiting for mempool… (fetching next batch)`
         );
 
+        if (compoundStop.current) { ended = "stopped"; break; }
         const utxos = await api.utxos(key.address, COMPOUND_FETCH_LIMIT);
         const daa = (await api.info())?.last_daa_score ?? daaScore;
 
@@ -288,21 +325,29 @@ function Dashboard() {
           break;
         }
 
+        // Batches of at least two UTXOs that pay for themselves, within the accepted cost.
+        const batches: { utxos: typeof mature; feeSompi: number }[] = [];
+        let committed = spent;
+        let from = 0;
+        for (const size of batchSizes(mature.length)) {
+          const batch = mature.slice(from, (from += size));
+          const feeSompi = transactionFeeSompi(daa, size, 1);
+          if (batch.reduce((sum, u) => sum + u.amount_sompi, 0) <= feeSompi) {
+            batch.forEach((u) => spentKeys.add(`${u.transaction_id}:${u.index}`));
+            continue;
+          }
+          if (committed + feeSompi > budget) { ended = "capped"; break; }
+          committed += feeSompi;
+          batches.push({ utxos: batch, feeSompi });
+        }
+        if (batches.length === 0) {
+          // Spent UTXOs can stay listed for a while; give up after about a minute.
+          if (ended === "capped" || ++idle > 15) break;
+          await new Promise((r) => setTimeout(r, COMPOUND_ROUND_DELAY_MS));
+          continue;
+        }
+        idle = 0;
         round++;
-
-        // Split into batches of COMPOUND_BATCH_SIZE
-        const batches: typeof mature[] = [];
-        for (let i = 0; i < mature.length; i += COMPOUND_BATCH_SIZE) {
-          batches.push(mature.slice(i, i + COMPOUND_BATCH_SIZE));
-        }
-
-        // Never spend more than the accepted cost.
-        const affordable = Math.floor((budget - spent) / minimumTxFeeSompi(daa));
-        if (affordable < batches.length) {
-          batches.length = Math.max(0, affordable);
-          capped = true;
-          if (batches.length === 0) break;
-        }
 
         setCompoundProgress({ done: 0, total: batches.length });
         setCompoundStatus("running");
@@ -310,12 +355,10 @@ function Dashboard() {
 
         // Process batches in parallel groups of COMPOUND_PARALLEL
         for (let i = 0; i < batches.length; i += COMPOUND_PARALLEL) {
+          if (compoundStop.current) { ended = "stopped"; break; }
           const group = batches.slice(i, i + COMPOUND_PARALLEL);
-          await Promise.all(group.map(async (batch) => {
-            const feeSompi = minimumTxFeeSompi(daa) + batch.length * COMPOUND_FEE_PER_INPUT;
-            const totalIn  = batch.reduce((s, u) => s + u.amount_sompi, 0);
-            const outValue = totalIn - feeSompi;
-            if (outValue <= 0) return; // batch too small to cover fee, skip
+          await Promise.all(group.map(async ({ utxos: batch, feeSompi }) => {
+            const outValue = batch.reduce((s, u) => s + u.amount_sompi, 0) - feeSompi;
 
             const { tx } = buildAndSignTx(
               batch.map((u) => ({ ...u })),
@@ -328,6 +371,8 @@ function Dashboard() {
               daa
             );
 
+            // Counted before the answer: a failed call may still have gone through.
+            spent += feeSompi;
             try {
               await api.broadcast(tx);
             } catch (e: unknown) {
@@ -338,7 +383,6 @@ function Dashboard() {
             // Mark UTXOs as spent so they're excluded from subsequent rounds.
             batch.forEach((u) => spentKeys.add(`${u.transaction_id}:${u.index}`));
             totalBatches++;
-            spent += feeSompi;
             setCompoundProgress((p) => ({ ...p, done: p.done + 1 }));
           }));
 
@@ -348,14 +392,14 @@ function Dashboard() {
           }
         }
 
-        if (capped) break;
+        if (ended !== "done") break;
         // Wait for the mempool to settle before the next round
         await new Promise((r) => setTimeout(r, COMPOUND_ROUND_DELAY_MS));
       }
 
       const msg = round === 0
         ? "Nothing to consolidate — wallet already has few UTXOs."
-        : `${capped ? "Stopped at the accepted cost" : "Done"} — ${totalBatches} transaction${totalBatches !== 1 ? "s" : ""} across ${round} round${round !== 1 ? "s" : ""}, ${sompiToKrx(spent)} KRX in fees.`;
+        : `${ended === "capped" ? "Stopped at the accepted cost" : ended === "stopped" ? "Stopped" : "Done"} — ${totalBatches} transaction${totalBatches !== 1 ? "s" : ""} across ${round} round${round !== 1 ? "s" : ""}, ${sompiToKrx(spent)} KRX in fees.`;
       setCompoundMsg(msg);
       setCompoundCostShown(null);
       setCompoundAccepted(false);
@@ -364,14 +408,17 @@ function Dashboard() {
       setTimeout(refreshUtxoCount, 3000);
       setTimeout(refreshUtxoCount, 35_000);
     } catch (e: unknown) {
-      setCompoundMsg(e instanceof Error ? e.message : String(e));
+      const spentNote = spent > 0 ? ` Up to ${sompiToKrx(spent)} KRX of fees may already have been paid.` : "";
+      setCompoundMsg((e instanceof Error ? e.message : String(e)) + spentNote);
+      setCompoundCostShown(null);
+      setCompoundAccepted(false);
       setCompoundStatus("error");
     }
   }
 
   const sendBusy = sendStatus === "loading-utxos" || sendStatus === "signing" || sendStatus === "broadcasting";
   const compoundBusy = compoundStatus === "loading" || compoundStatus === "running";
-  const minFeeKrx = minimumTxFeeSompi(lastDaaScore) / 1e8;
+  const minFeeKrx = transactionFeeSompi(lastDaaScore, 1, 2) / 1e8;
 
   return (
     <div className={v6.page}>
@@ -425,7 +472,7 @@ function Dashboard() {
             <Field label="Destination address" value={recipient} onChange={setRecipient} placeholder={`${ADDRESS_PREFIX}:q...`} />
             <div className={v6.row}>
               <Field label="Amount in KRX" value={amount} onChange={setAmount} placeholder="0.001" type="number" />
-              <Field label="Fee in KRX" value={fee} onChange={setFee} placeholder={String(minFeeKrx)} type="number" />
+              <Field label="Fee in KRX" value={fee} onChange={setFee} placeholder="minimum" type="number" />
             </div>
 
             {sendStatus === "success" && (
@@ -440,17 +487,34 @@ function Dashboard() {
             )}
             {sendStatus === "error" && <div className={`${v6.notice} ${v6.error}`}>Error: {sendMsg}</div>}
 
-            <button
-              onClick={handleSend}
-              disabled={sendBusy || !recipient || !amount}
-              className={`${v6.btn} ${v6.primary} ${v6.block}`}
-            >
-              {sendStatus === "loading-utxos" && "Loading UTXOs…"}
-              {sendStatus === "signing"       && "Signing…"}
-              {sendStatus === "broadcasting"  && "Broadcasting…"}
-              {!sendBusy                      && "Send"}
-            </button>
-            <div className={v6.note}>Minimum fee: {minFeeKrx} KRX. UTXOs are fetched only when you send.</div>
+            {review ? (
+              <>
+                <div className={v6.breakdown}>
+                  <div>Amount <b>{sompiToKrx(review.amountSompi)} KRX</b></div>
+                  <div>Network fee <b>{sompiToKrx(review.feeSompi)} KRX</b></div>
+                  <div className={v6.total}>Total <b>{sompiToKrx(review.amountSompi + review.feeSompi)} KRX</b></div>
+                </div>
+                <span className={v6.label}>To</span>
+                <div className={v6.code}>{review.to}</div>
+                <div className={v6.actions}>
+                  <button onClick={handleSend} disabled={sendBusy} className={`${v6.btn} ${v6.primary}`}>
+                    {sendStatus === "broadcasting" ? "Broadcasting…" : "Confirm and send"}
+                  </button>
+                  <button onClick={() => setReview(null)} disabled={sendBusy} className={v6.btn}>Cancel</button>
+                </div>
+              </>
+            ) : (
+              <button
+                onClick={handleReview}
+                disabled={sendBusy || !recipient || !amount}
+                className={`${v6.btn} ${v6.primary} ${v6.block}`}
+              >
+                {sendBusy ? "Preparing…" : "Review"}
+              </button>
+            )}
+            <div className={v6.note}>
+              Leave the fee empty to pay the network minimum: from {minFeeKrx} KRX, more when many UTXOs are spent.
+            </div>
           </section>
         </div>
 
@@ -475,8 +539,8 @@ function Dashboard() {
                     <div className={v6.total}>Total network fee <b>{sompiToKrx(compoundCostShown.feeSompi)} KRX</b></div>
                   </div>
                   <div className={v6.note}>
-                    An upper bound: immature mining rewards are skipped, so the real total can be lower.
-                    Each transaction pays the network minimum of {minFeeKrx} KRX.
+                    The run never spends more than this. Immature mining rewards are skipped, and payouts that
+                    arrive meanwhile may need another run.
                   </div>
                   <label className={v6.check}>
                     <input
@@ -520,11 +584,15 @@ function Dashboard() {
                     {!compoundBusy && "Consolidate"}
                   </button>
                   <button
-                    onClick={() => { setCompoundCostShown(null); setCompoundAccepted(false); }}
-                    disabled={compoundBusy}
+                    onClick={() => {
+                      if (compoundBusy) { compoundStop.current = true; setCompoundStopping(true); return; }
+                      setCompoundCostShown(null);
+                      setCompoundAccepted(false);
+                    }}
+                    disabled={compoundBusy && compoundStopping}
                     className={v6.btn}
                   >
-                    Cancel
+                    {compoundBusy ? (compoundStopping ? "Stopping…" : "Stop") : "Cancel"}
                   </button>
                 </>
               ) : (
@@ -573,6 +641,7 @@ function Dashboard() {
       </div>
 
       <TxHistory address={key.address} />
+      <WalletSoftware wide />
     </div>
   );
 }

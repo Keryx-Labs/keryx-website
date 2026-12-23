@@ -184,12 +184,18 @@ export const LINEUP_H19: readonly TierModel[] = [
   { ...h18Tier(5), tier: 6, flag: "--very-ultra", reward: 350, usdPerKtok: 1_900, context: 65_536, minKrx: referenceKrx(1_900) },
   { ...h18Tier(6), tier: 7, flag: "--max", reward: 400, usdPerKtok: 2_200, context: 65_536, minKrx: referenceKrx(2_200) },
   {
-    ...h18Tier(7), name: "deepseek-v4.1-flash-1214", id: "e85304ced8a86a049989922ad49b0ad2ddd552291660af6735c02be373201d67", tier: 8, flag: "--very-max", reward: 1_200, usdPerKtok: 2_500, context: 65_536, minKrx: referenceKrx(2_500) },
+    ...h18Tier(7), model: "DeepSeek-V4.1-Flash-1214", title: "DeepSeek-V4.1 Flash 1214", name: "deepseek-v4.1-flash-1214", id: "e85304ced8a86a049989922ad49b0ad2ddd552291660af6735c02be373201d67", tier: 8, flag: "--very-max", reward: 1_200, usdPerKtok: 2_500, context: 65_536, minKrx: referenceKrx(2_500) },
 ];
 
 /** Network minimum fee of a standard transaction at `daa`, in sompi: 0.3 KRX, 0.003 KRX once H19 is live. */
 export function minimumTxFeeSompi(daa: number | null | undefined): number {
   return isH19Active(daa) ? 300_000 : 30_000_000;
+}
+
+/** Mempool minimum fee of a native transaction at `daa`, in sompi: from H19 it also follows the transaction's mass. */
+export function transactionFeeSompi(daa: number | null | undefined, inputs: number, outputs: number): number {
+  const flat = minimumTxFeeSompi(daa);
+  return isH19Active(daa) ? Math.max(flat, (100 + 1_120 * inputs + 420 * outputs) * 100) : flat;
 }
 
 /** Whether H19 is live at `daa`. Unknown height = not live. */

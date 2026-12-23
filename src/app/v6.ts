@@ -41,5 +41,11 @@ const v6 = {
   total: "kx-total",
   value: "kx-value",
   wide: "kx-wide",
+  stepTitle: "kx-stepTitle",
+  codeBox: "kx-codeBox",
+  codeHead: "kx-codeHead",
+  status: "kx-status",
+  statusOpen: "kx-statusOpen",
+  even: "kx-even",
 } as const;
 export default v6;

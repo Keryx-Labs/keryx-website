@@ -170,8 +170,8 @@ export function deriveKey(mnemonic: string, index = 0): WalletKey {
 
   return {
     address,
-    privateKeyHex: Buffer.from(child.privateKey).toString("hex"),
-    publicKeyHex: Buffer.from(child.publicKey).toString("hex"),
+    privateKeyHex: bytesToHex(child.privateKey),
+    publicKeyHex: bytesToHex(child.publicKey),
   };
 }
 
@@ -205,7 +205,7 @@ export function signEscrowDelegation(escrowPubkeyHex: string, privateKeyHex: str
     .update(hexToBytes(escrowPubkey))
     .digest();
   const signature = schnorr.sign(message, hexToBytes(privateKeyHex));
-  return Buffer.from(signature).toString("hex");
+  return bytesToHex(signature);
 }
 
 export function buildP2PKScript(pubkeyX: Uint8Array): Uint8Array {
@@ -243,7 +243,7 @@ export function buildEscrowScript(pubkeyHex: string, challengeWindow = 36_000): 
   script[i++] = OP_DATA_32;
   script.set(pubkey, i); i += 32;
   script[i++] = OP_CHECKSIG;
-  return Buffer.from(script).toString("hex");
+  return bytesToHex(script);
 }
 
 /** Builds the 66-byte P2PK signatureScript: OP_DATA_65 + <sig64> + <hashType>. */
@@ -292,7 +292,7 @@ export function addressToScriptHex(address: string): string {
     throw new Error("Invalid address: the checksum does not match. Check every character.");
   }
   const script = version === ADDRESS_VERSION_PUBKEY ? buildP2PKScript(payload) : buildP2SHScript(payload);
-  return Buffer.from(script).toString("hex");
+  return bytesToHex(script);
 }
 
 export const ADDRESS_VERSION_PUBKEY = 0;
@@ -535,6 +535,9 @@ export function buildAndSignTx(
   payloadHex = "",
   subnetworkId = SUBNETWORK_ID_NATIVE
 ): BuildTxResult {
+  // A NaN amount or fee passes every comparison below and would drop the change output.
+  if (!Number.isSafeInteger(amountSompi) || amountSompi <= 0) throw new Error("Invalid amount");
+  if (!Number.isSafeInteger(feeSompi) || feeSompi < 0) throw new Error("Invalid fee");
   const needed = amountSompi + feeSompi;
 
   // Sort UTXOs: largest first, so a big send pulls from the fewest inputs and
@@ -583,6 +586,9 @@ export function buildAndSignTx(
     });
   }
 
+  const paid = totalIn - outputs.reduce((sum, o) => sum + o.amount, 0);
+  if (paid !== feeSompi) throw new Error(`Refusing to sign: the outputs leave a fee of ${paid} sompi, not ${feeSompi}`);
+
   // Build unsigned inputs
   const payloadBytes = payloadHex ? hexToBytes(payloadHex) : new Uint8Array(0);
 
@@ -621,7 +627,7 @@ export function buildAndSignTx(
     return {
       transaction_id: u.transaction_id,
       index: u.index,
-      signature_script: Buffer.from(sigScript).toString("hex"),
+      signature_script: bytesToHex(sigScript),
       sequence: MAX_SEQUENCE.toString(),
       sig_op_count: 1,
     };
@@ -644,6 +650,11 @@ export function buildAndSignTx(
 }
 
 // ── Utilities ─────────────────────────────────────────────────────────────────
+
+/** Lowercase hex of `bytes`. */
+export function bytesToHex(bytes: Uint8Array): string {
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+}
 
 export function hexToBytes(hex: string): Uint8Array {
   if (hex.length % 2 !== 0) throw new Error("Invalid hex string");
@@ -798,7 +809,7 @@ export function buildInferenceTx(
     return {
       transaction_id: u.transaction_id,
       index: u.index,
-      signature_script: Buffer.from(sigScript).toString("hex"),
+      signature_script: bytesToHex(sigScript),
       sequence: MAX_SEQUENCE.toString(),
       sig_op_count: 1,
     };
@@ -832,7 +843,7 @@ export function buildRequestPartTx(payloadHex: string, subnetworkId: string) {
 export function encodeAiPayload(prompt: string, model = "tinyllama-1.1b", maxTokens = 128): string {
   const json = JSON.stringify({ m: model, n: maxTokens, p: prompt });
   const bytes = new TextEncoder().encode(`KRX:AI:1:${json}`);
-  return Buffer.from(bytes).toString("hex");
+  return bytesToHex(bytes);
 }
 
 export function sompiToKrx(sompi: number): string {
@@ -864,7 +875,7 @@ export function encodeBinaryAiPayload(
   view.setBigUint64(36, toU64(inferenceRewardSompi, "inference reward"), true);
   view.setBigUint64(44, toU64(priorityFeeSompi, "priority fee"), true);
   new Uint8Array(buf).set(promptBytes, 52);
-  return Buffer.from(new Uint8Array(buf)).toString("hex");
+  return bytesToHex(new Uint8Array(buf));
 }
 
 /**
