@@ -64,6 +64,11 @@
     "description": "Browse recent blocks, newest first.",
     "scripts": ["optics", "records", "stream", "exhibits", "network"]
   },
+  "transactions": {
+    "title": "Transactions",
+    "description": "Browse recent transactions, newest first.",
+    "scripts": ["optics", "records", "stream", "exhibits", "network"]
+  },
   "detail": {
     "title": "Network record",
     "description": "Look up a block, transaction or address.",

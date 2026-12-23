@@ -689,7 +689,8 @@ body:not([data-page='home']):not([data-page='graph']) main {
 #transactions tbody tr:hover {
   background: #4ef57b0a;
 }
-body[data-page='blocks'] #streamLabel {
+body[data-page='blocks'] #streamLabel,
+body[data-page='transactions'] #streamLabel {
   margin: 0 0 -12px;
 }
 @media (min-width: 761px) and (max-width: 1020px) {

@@ -334,7 +334,7 @@
         ctx.fillStyle = color(mint, 0.29 + 0.2 * sin(time + i));
         ctx.fillRect(x, y, 1.4, 1.4);
       }
-      if (['explorer', 'blocks', 'detail'].includes(page)) chain();
+      if (['explorer', 'blocks', 'transactions', 'detail'].includes(page)) chain();
       else if (['home', 'infer', 'gateway'].includes(page)) intelligence();
       else if (page === 'wallet') coin();
       else if (page === 'whitepaper') paper();
@@ -352,7 +352,7 @@
       canvas.height = h * dpr;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ox = w * 0.5;
-      oy = h * (page === 'explorer' || page === 'blocks' ? 0.44 : 0.5);
+      oy = h * (['explorer', 'blocks', 'transactions'].includes(page) ? 0.44 : 0.5);
       s = min(w / 357, h / 227);
       request();
     }

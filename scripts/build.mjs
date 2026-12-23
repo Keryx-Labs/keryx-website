@@ -67,7 +67,7 @@ function renderPages() {
   for (const [page, meta] of Object.entries(pages)) {
     const base = page === 'home' ? './' : '../';
     const source = read(`pages/${page}.html`);
-    const active = { blocks: 'explorer', detail: 'explorer' }[page] ?? page;
+    const active = { blocks: 'explorer', transactions: 'explorer', detail: 'explorer' }[page] ?? page;
     const navigation = Object.entries(pages)
       .filter(([, route]) => route.nav)
       .map(

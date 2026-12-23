@@ -7,6 +7,7 @@ Allow: /
 
 User-agent: *
 Disallow: /blocks/
+Disallow: /transactions/
 Disallow: /tx/
 Disallow: /address/
 Disallow: /detail/

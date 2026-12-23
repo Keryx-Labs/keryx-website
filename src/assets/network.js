@@ -162,7 +162,7 @@ if ($('#prev'))
   ]) {
     $(id).onclick = () => {
       index += diff;
-      if (page === 'blocks') {
+      if (page === 'blocks' || page === 'transactions') {
         pause(true);
         toggleStream();
       }
@@ -740,7 +740,7 @@ let recent = [],
   waiting = 0,
   tip = 0,
   metadata = 0;
-const hasStream = ['explorer', 'blocks'].includes(page);
+const hasStream = ['explorer', 'blocks', 'transactions'].includes(page);
 function formatFeed() {
   const label = $('#streamLabel'),
     age = Date.now() - latest;
@@ -847,18 +847,19 @@ function paintFeed(id, rows, key, build) {
 function paintList() {
   clearTimeout(listTimer);
   listTimer = null;
-  paintFeed(
-    '#blocks',
-    recent,
-    (b) => b.hash,
-    page === 'explorer' ? (rows) => feedTable(rows, true) : blocksTable,
-  );
-  if (page === 'explorer')
+  if (page !== 'transactions')
+    paintFeed(
+      '#blocks',
+      recent,
+      (b) => b.hash,
+      page === 'explorer' ? (rows) => feedTable(rows, true) : blocksTable,
+    );
+  if (page !== 'blocks')
     paintFeed(
       '#transactions',
       recentTx,
       (t) => t.tx_id,
-      (rows) => feedTable(rows, false),
+      page === 'explorer' ? (rows) => feedTable(rows, false) : txTable,
     );
   document.dispatchEvent(new CustomEvent('newblocks', { detail: recent }));
 }
@@ -888,7 +889,8 @@ function accept(blocks, txs, live) {
 // The stream sends a block once, before the network settles whether it joins the chain.
 let settling = false;
 async function settleTypes() {
-  if (settling || paused || index || document.hidden || !liveChannel.fresh()) return;
+  if (page === 'transactions' || settling || paused || index || document.hidden || !liveChannel.fresh())
+    return;
   settling = true;
   const rows = await api('blocks?limit=60').catch(() => []);
   settling = false;
@@ -904,8 +906,8 @@ async function refreshRows(request) {
   waiting = request;
   try {
     const [b, t] = await Promise.all([
-      api('blocks?limit=20&offset=' + index * 20),
-      page === 'explorer' ? api('transactions?limit=20&offset=0') : [],
+      api('blocks?limit=20&offset=' + (page === 'transactions' ? 0 : index * 20)),
+      page === 'blocks' ? [] : api('transactions?limit=20&offset=' + index * 20),
     ]);
     if (
       request !== seq ||
@@ -918,8 +920,8 @@ async function refreshRows(request) {
     if (!Array.isArray(b) || !Array.isArray(t)) throw Error();
     if (b.length) accept(b, t, true);
     else write('#blocks', blocksTable([]));
-    if (page === 'blocks') {
-      pager(b.length < 20 ? index + 1 : Infinity);
+    if (page !== 'explorer') {
+      pager((page === 'blocks' ? b : t).length < 20 ? index + 1 : Infinity);
       displayedIndex = index;
     }
   } catch {
@@ -932,7 +934,7 @@ async function refreshRows(request) {
     }
     if (!latest && !index) {
       accept(records.blocks, records.transactions, false);
-      if (page === 'blocks') pager(1);
+      if (page !== 'explorer') pager(1);
       statusBox.textContent = fallback;
       $('#streamLabel').textContent = 'Offline snapshot';
     } else statusBox.textContent = 'Last confirmed data shown. Reconnecting…';

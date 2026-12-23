@@ -756,9 +756,9 @@ function exhibit(canvas, page) {
         sh.rotation.y = (i - 2.5) * 0.09 * sin(t * 0.57);
       });
     });
-  } else if (page === 'explorer' || page === 'blocks' || page === 'detail') {
+  } else if (['explorer', 'blocks', 'transactions', 'detail'].includes(page)) {
     const assembly = group();
-    if (page === 'explorer') {
+    if (page === 'explorer' || page === 'transactions') {
       const points = [],
         signals = [];
       for (let i = 0; i < 5; i++) {
@@ -1015,7 +1015,8 @@ function exhibit(canvas, page) {
     }
     bounce *= 0.94;
     for (const m of paints) m.uniforms.time.value = t;
-    root.position.y = 0.046 * sin(t * 1.43) + (page === 'explorer' || page === 'blocks' ? 0.075 : 0);
+    root.position.y =
+      0.046 * sin(t * 1.43) + (['explorer', 'blocks', 'transactions'].includes(page) ? 0.075 : 0);
     cloud.rotation.set(0.08 * sin(t * 0.38), 0.05 * t, 0.055 + turn * 0.04);
     orbiters.forEach(({ g, R, p, rate, roll }) => {
       const u = t * rate + roll * 4;

@@ -54,6 +54,7 @@ async function checkPages(browser, size, width, height) {
     const ready = {
       graph: '#cosmos[data-size="80"]',
       explorer: '#transactions tbody tr',
+      transactions: '#transactions tbody tr',
       blocks: '#blocks tbody tr',
       stats: '#country option:nth-child(2)',
       distribution: '#rich tbody tr',

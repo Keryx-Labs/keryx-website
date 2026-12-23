@@ -1,0 +1,48 @@
+<div class="wrap inner">
+  <div class="pageHero">
+    <div>
+      <div class="eyebrow">Keryx mainnet</div>
+      <h1>Transactions</h1>
+      <p>Browse recent transactions, newest first.</p>
+    </div>
+    <a class="art goDag" href="../graph/"
+      ><canvas class="object" aria-hidden="true"></canvas><span>Explore 3D DAG</span></a
+    >
+  </div>
+  <div role="status" id="status"></div>
+  <form id="search">
+    <input
+      aria-label="Block hash, transaction ID or address"
+      placeholder="Hash, transaction ID or address"
+      required
+      maxlength="140"
+    /><button class="btn primary">
+      <svg
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.7"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+      >
+        <circle cx="10.5" cy="10.5" r="7" />
+        <path d="M16 16l5 5" /></svg
+      >Search
+    </button>
+  </form>
+  <div role="alert" id="error"></div>
+  <div id="streamLabel"></div>
+  <div class="panel">
+    <div class="head">
+      <h3>Recent transactions</h3>
+      <button class="btn" id="pause">Pause</button>
+    </div>
+    <div id="transactions">Loading…</div>
+  </div>
+  <div class="head pager">
+    <button class="btn" id="prev" disabled>Previous</button><span id="counter"></span
+    ><button class="btn" id="next" disabled>Next</button>
+  </div>
+  <noscript>Please enable JavaScript.</noscript>
+</div>

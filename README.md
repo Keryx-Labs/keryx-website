@@ -42,7 +42,7 @@ Tests use Google Chrome. Set `CHROME_PATH` to a local Chrome or Chromium executa
 | Official application origin                              | [settings.js](src/assets/settings.js)                                                               |
 | Build, preview server, browser checks and ZIP creation   | [scripts/](scripts)                                                                                 |
 
-The main navigation covers Home, Explorer, DAG, Wallet, AI Inference, Gateway, Stats, Emission, Distribution and Whitepaper. The additional routes are `/blocks/` and `/detail/`. To add a page, create a fragment in `src/pages/` and a matching key in `src/pages.json`. Set `nav` for a top-level link. Generated files in `dist/` are replaced on every build.
+The main navigation covers Home, Explorer, DAG, Wallet, AI Inference, Gateway, Stats, Emission, Distribution and Whitepaper. The additional routes are `/blocks/`, `/transactions/` and `/detail/`. To add a page, create a fragment in `src/pages/` and a matching key in `src/pages.json`. Set `nav` for a top-level link. Generated files in `dist/` are replaced on every build.
 
 ## Review a change
 
