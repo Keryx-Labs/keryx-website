@@ -274,13 +274,7 @@
       requestColumns(d) +
       '<div class="duo"><div>' +
       table(
-        [
-          'Model',
-          'Requests',
-          'Answered',
-          '<span title="' + delayHelp + '">Median time</span>',
-          'Rewards',
-        ],
+        ['Model', 'Requests', 'Answered', hint('Median time', delayHelp), 'Rewards'],
         d.models.map((m) => [
           '<b>' +
             modelName(m.model) +
@@ -296,8 +290,14 @@
       '</div><div>' +
       table(
         [
-          '<span title="Payout address of the responder, or its escrow key when none of its blocks is indexed.">Responder</span>',
-          '<span title="Answers paid a reward. The reward is drawn among the credited answers and counted once minted, about 12 h after the request.">Paid answers</span>',
+          hint(
+            'Responder',
+            'Payout address of the responder, or its escrow key when none of its blocks is indexed.',
+          ),
+          hint(
+            'Paid answers',
+            'Answers paid a reward. The reward is drawn among the credited answers and counted once minted, about 12 h after the request.',
+          ),
           'Share',
         ],
         d.responders.map((m) => [responder(m), fmt(m.paid_answers), pct(m.paid_answers, a.answered)]),
@@ -334,7 +334,38 @@
         'Chain share divided by block share. A ratio of 1× indicates proportional representation. Payout addresses can represent pools. Miner versions are self-reported.',
       ) +
       table(
-        [selection.chain, 'Block share', 'Chain share', 'Ratio', 'Miner', 'Unpaid', 'Self-ref'],
+        [
+          hint(
+            selection.chain,
+            addr
+              ? 'Address paid by the blocks, read from the coinbase payload.'
+              : 'Escrow key announced in the coinbase. It follows a miner across its payout addresses.',
+          ),
+          hint(
+            'Block share',
+            'Share of all blocks of the window, paid or not. This is the number that matches the hashrate.',
+          ),
+          hint(
+            'Chain share',
+            'Share of the selected chain. Rewards do not depend on it: a merged block off the selected chain is paid the same.',
+          ),
+          hint(
+            'Ratio',
+            'Chain share divided by block share. Well above 1: very well connected. Well below 1: its blocks arrive late. A sign of connectivity, not of pay.',
+          ),
+          hint(
+            'Miner',
+            'Miner version announced in the coinbase. Self-declared, not proof of what really runs.',
+          ),
+          hint(
+            'Unpaid',
+            'Share of its blocks merged too late to be rewarded. This is what costs the miner.',
+          ),
+          hint(
+            'Self-ref',
+            'Share of its blocks built directly on one of its own. Compare it to the chain share: every miner builds on its own fresh block, so small producers always read high.',
+          ),
+        ],
         ps
           .slice(0, expanded.chain ? undefined : 12)
           .map((p) => [
@@ -384,7 +415,7 @@
         [
           'Active miners',
           d.active_miners,
-          '',
+          'good',
           'Payout addresses that produced at least one of the last 20,000 blocks, about 40 minutes.',
         ],
         [
@@ -396,7 +427,7 @@
         [
           '1 miss',
           d.struck_one_miss,
-          '',
+          'warn',
           'One miss in a row: part of the pending escrow claims burned. Answering the next request clears it.',
         ],
         [
@@ -434,10 +465,12 @@
               [t.suspended, 'suspended', 'bad'],
               [t.suspension_pending, 'suspension pending', 'warn'],
               [t.struck_two_plus, 'with 2 misses', 'warn'],
-              [t.struck_one_miss, 'with 1 miss', ''],
+              [t.struck_one_miss, 'with 1 miss', 'warn'],
             ].filter(([n]) => n > 0);
             return (
-              '<div class="strikeTier"><b>T' +
+              '<div class="strikeTier"><b class="' +
+              (parts[0]?.[2] || '') +
+              '">T' +
               fmt(t.tier) +
               ' · ' +
               (lineup[t.tier]?.split(' · ')[1] || '—') +
@@ -473,8 +506,14 @@
     },
     brackets: (d) =>
       summary({
-        'Active miners': fmt(d.active_miners),
-        'On probation': fmt(d.probation),
+        [hint(
+          'Active miners',
+          'Payout addresses that produced at least one of the last 20,000 blocks, about 40 minutes.',
+        )]: fmt(d.active_miners),
+        [hint(
+          'On probation',
+          'Active miners whose bracket is judged on their recent production rate, after a pause or a new address.',
+        )]: fmt(d.probation),
       }) +
       note('Reward applied to each active miner’s most recent block.') +
       table(

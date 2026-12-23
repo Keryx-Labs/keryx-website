@@ -185,11 +185,28 @@
 #strikes .kpis > div {
   cursor: help;
 }
-#strikes .warn {
-  color: #b8ffcb;
+#strikes .good,
+#service .good {
+  color: var(--green);
 }
-#strikes .bad {
+#strikes .warn,
+#service .warn {
+  color: #ff9d2e;
+}
+#strikes .bad,
+#service .bad {
   color: var(--mx-error);
+}
+#service .tag:is(.good, .warn, .bad) {
+  border-color: currentColor;
+}
+#service .highlights b span {
+  display: inline;
+  padding: 0;
+  border: 0;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: none;
 }
 .strikeTier {
   display: flex;
@@ -419,8 +436,12 @@
   background: var(--bg);
 }
 .tiles > [title],
-.duo th [title] {
+.hint {
   cursor: help;
+}
+.hint {
+  text-decoration: underline dotted currentColor 1px;
+  text-underline-offset: 4px;
 }
 .tiles span,
 .tiles small {

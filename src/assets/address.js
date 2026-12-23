@@ -45,13 +45,29 @@ function holderSection(h) {
     now = (h.bracket_bps || 0) / 100,
     next = h.next_bracket;
   const data = {
-    'Share of the miner cut kept': fmt(now) + '%',
-    'Holding ratio': fmt(h.ratio || 0, 1) + '× of ' + fmt(top) + '×',
-    'Gross production (24 h)': whole(h.production_24h_sompi),
+    [hint(
+      'Share of the miner cut kept',
+      'Share of the base reward kept on each block mined, set by the holding ratio. The rest is burned.',
+    )]: fmt(now) + '%',
+    [hint(
+      'Holding ratio',
+      'Balance divided by a day of gross production. ' + fmt(top) + '× gives the full reward.',
+    )]: fmt(h.ratio || 0, 1) + '× of ' + fmt(top) + '×',
+    [hint(
+      'Gross production (24 h)',
+      'Base miner cut of the blocks mined in the last 24 h, before the tier and holder rewards and before any strike. It is not what reached the wallet.',
+    )]: whole(h.production_24h_sompi),
   };
-  if (h.ratio_probation) data['Production counted'] = whole(h.production_effective_sompi);
+  if (h.ratio_probation)
+    data[
+      hint(
+        'Production counted',
+        'Production the node counts during the probation, instead of the 24 h total.',
+      )
+    ] = whole(h.production_effective_sompi);
   if (h.observed)
-    data['Model tier'] = 'T' + fmt(h.observed.tier) + ' · ' + safe(h.observed.tier_model || '—');
+    data[hint('Model tier', 'Tier seen in the recent blocks of this address.')] =
+      'T' + fmt(h.observed.tier) + ' · ' + safe(h.observed.tier_model || '—');
   const rows = keep.map((share, i) => [
     i ? '≥ ' + fmt(i * step) + ' days' : '&lt; ' + fmt(step) + ' days',
     share + '%' + (share === now ? ' <span class="tag">Now</span>' : ''),
@@ -80,10 +96,23 @@ function holderSection(h) {
 }
 
 function standing(misses, suspended, pending) {
-  if (suspended) return 'Suspended';
-  if (pending) return 'Suspension pending';
-  return misses ? fmt(misses) + ' of ' + SUSPENDED_AT + ' strikes' : 'Serving';
+  const [label, tone] = suspended
+    ? ['Suspended', 'bad']
+    : pending
+      ? ['Suspension pending', 'bad']
+      : misses
+        ? [fmt(misses) + ' of ' + SUSPENDED_AT + ' strikes', 'warn']
+        : ['Serving', 'good'];
+  return '<span class="tag ' + tone + '">' + label + '</span>';
 }
+const pendingBurns = (burns) =>
+  burns.length
+    ? '<span class="warn">' +
+      fmt(burns.length) +
+      ' · ' +
+      krx(burns.reduce((sum, b) => sum + b.burned_sompi, 0)) +
+      ' KRX</span>'
+    : '—';
 
 function serviceSection(s, served, income) {
   const now = s ? s.virtual_daa_score : 0,
@@ -91,19 +120,37 @@ function serviceSection(s, served, income) {
     data = {},
     burns = s ? s.pending_burns : [];
   if (s && !s.per_tier)
-    data.Standing = standing(
+    data[
+      hint(
+        'Standing',
+        'Requests missed in a row. Answering one resets the count, the third miss in a row suspends the address.',
+      )
+    ] = standing(
       s.consecutive_misses,
       open(s.suspended_until_daa_score),
       burns.some((b) => b.consecutive_misses >= SUSPENDED_AT),
     );
   if (served) {
-    data['Requests answered'] = fmt(served.answered ?? served.served);
-    data['Answers paid'] = fmt(served.served);
+    data[
+      hint(
+        'Requests answered',
+        'Valid answers of this address, paid or not. Each one clears its strikes.',
+      )
+    ] = fmt(served.answered ?? served.served);
+    data[
+      hint(
+        'Answers paid',
+        'Answers paid a reward. The reward is drawn among the credited answers and counted once minted, about 12 h after the request.',
+      )
+    ] = fmt(served.served);
   }
-  if (s) data['Strikes logged'] = fmt(s.lifetime_strikes);
-  if (burns.length)
-    data['Pending burns'] =
-      fmt(burns.length) + ' · ' + krx(burns.reduce((sum, b) => sum + b.burned_sompi, 0)) + ' KRX';
+  const logged = hint('Strikes logged', 'All misses recorded, whether or not they led to a suspension.'),
+    burning = hint(
+      'Pending burns',
+      'Escrow claims already sentenced to burn, applied once the miss is final. Answering later requests does not cancel them.',
+    );
+  if (s) data[logged] = fmt(s.lifetime_strikes);
+  if (burns.length) data[burning] = pendingBurns(burns);
   let tiers = '';
   if (s && s.per_tier) {
     const mined = income?.tier_base_sompi || [],
@@ -124,23 +171,41 @@ function serviceSection(s, served, income) {
       const until = open(t?.suspended_until_daa_score) || everywhere;
       rows.push([
         'T' + tier + ' · ' + tierModel(tier, now),
-        '<span class="tag">' +
-          standing(
-            t?.consecutive_misses || 0,
-            until,
-            own.some((b) => b.consecutive_misses >= SUSPENDED_AT),
-          ) +
-          '</span>' +
-          (until ? ' until DAA ' + fmt(until) : ''),
+        standing(
+          t?.consecutive_misses || 0,
+          until,
+          own.some((b) => b.consecutive_misses >= SUSPENDED_AT),
+        ) + (until ? ' until DAA ' + fmt(until) : ''),
         total ? fmt((100 * (mined[tier] || 0)) / total, 1) + '%' : '—',
         fmt(answered.get(tier) || 0),
         fmt(t?.lifetime_strikes || 0),
+        pendingBurns(own),
       ]);
     }
     if (rows.length)
-      tiers = table(['Tier', 'Standing', 'Mined (24 h)', 'Answered', 'Strikes logged'], rows);
+      tiers = table(
+        [
+          'Tier',
+          hint('Standing', 'Requests missed in a row on this tier. The other tiers are not affected.'),
+          hint(
+            'Mined (24 h)',
+            'Share of the base mining income of this address that comes from this tier.',
+          ),
+          hint(
+            'Answered',
+            'Requests to the model of this tier that this address answered, paid or not.',
+          ),
+          logged,
+          burning,
+        ],
+        rows,
+      );
   }
   const notes = [];
+  if (tiers)
+    notes.push(
+      'Strikes count requests missed in a row on a tier. The 1st burns 10% of the pending escrow claims of the address (20 at least), the 2nd burns them all, the 3rd suspends that tier for about 24 h. Answering a request resets the count of its tier.<br>',
+    );
   if (s && !s.per_tier && open(s.suspended_until_daa_score))
     notes.push('Suspended until DAA ' + fmt(s.suspended_until_daa_score) + '.');
   if (s?.last_strike_daa_score) notes.push('Last strike at DAA ' + fmt(s.last_strike_daa_score) + '.');

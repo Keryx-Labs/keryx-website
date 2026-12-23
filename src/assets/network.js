@@ -17,6 +17,8 @@ const table = (cols, rows) =>
   '</tbody></table>' +
   (rows.length ? '' : '<p>No records found.</p>') +
   '</div>';
+// A label explained on hover.
+const hint = (label, help) => '<span class="hint" title="' + help + '">' + label + '</span>';
 const lines = (data) =>
   Object.entries(data)
     .map(([k, v]) => '<div class="record"><span>' + k + '</span><div>' + v + '</div></div>')
