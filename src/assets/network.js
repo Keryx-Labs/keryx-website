@@ -71,12 +71,7 @@ setInterval(() => {
 }, 1000);
 const aiTag = '<span class="tag">AI</span>';
 const blockType = (b) =>
-  '<span data-hash="' +
-  safe(b.hash) +
-  '">' +
-  (b.is_chain_block ? 'Chain' : 'DAG') +
-  '</span>' +
-  (b.opoi_tag ? ' ' + aiTag : '');
+  '<span data-hash="' + safe(b.hash) + '">' + (b.is_chain_block ? 'Chain' : 'DAG') + '</span>';
 const blocksTable = (rows) =>
   table(
     ['DAA score', 'Block hash', 'Transactions', 'Type', 'Time (UTC)', 'Age'],
