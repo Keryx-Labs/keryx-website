@@ -427,13 +427,28 @@
       track.style.width =
         Math.max(0, Math.min(100, (100 * (innerHeight - bounds.top)) / bounds.height)) + '%';
       const heading = headings.filter((h) => h.getBoundingClientRect().top <= 156).at(-1);
-      const link = links.find((l) => heading && l.hash === '#' + heading.id);
+      let link = links.find((l) => heading && l.hash === '#' + heading.id);
+      // A folded subtitle is marked on its title.
+      const chapter = link?.closest('.chapter');
+      if (chapter && !chapter.classList.contains('open')) link = chapter.firstElementChild;
       if (link?.classList.contains('current')) return;
       links.forEach((l) => l.classList.toggle('current', l === link));
       // Keeps the current entry in sight without moving the page.
       if (link && list.scrollHeight > list.clientHeight)
         list.scrollTop = link.offsetTop - list.clientHeight / 2;
     }
+    for (const title of $$('aside [aria-expanded]'))
+      title.onclick = (e) => {
+        const chapter = title.parentElement,
+          open = !chapter.classList.contains('open');
+        for (const c of $$('aside .chapter')) {
+          c.classList.toggle('open', open && c === chapter);
+          c.querySelector('[aria-expanded]')?.setAttribute('aria-expanded', open && c === chapter);
+        }
+        // Beside the text, opening a title also goes to it; above it, that would hide the menu.
+        if (!open || getComputedStyle(list).position !== 'sticky') e.preventDefault();
+        scroll();
+      };
     window.addEventListener('scroll', scroll, { passive: true });
     scroll();
   }

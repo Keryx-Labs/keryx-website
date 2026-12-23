@@ -21,12 +21,20 @@ function directory(page) {
   return page === 'home' ? '' : page + '/';
 }
 
-// Table of contents of a page, from its numbered headings.
+// Table of contents of a page, from its numbered headings: a title holds its subtitles folded.
 function contents(html) {
-  return [...html.matchAll(/<h([234]) id="([^"]+)">(.*?)<\/h\1>/gs)]
+  const chapters = [];
+  for (const [, level, id, title] of html.matchAll(/<h([234]) id="([^"]+)">(.*?)<\/h\1>/gs)) {
+    const text = title.replace(/<[^>]+>/g, '').trim();
+    if (level === '2') chapters.push({ id, text, subs: '' });
+    else chapters.at(-1).subs += `<a class="level${level}" href="#${id}">${text}</a>`;
+  }
+  return chapters
     .map(
-      ([, level, id, title]) =>
-        `<a class="level${level}" href="#${id}">${title.replace(/<[^>]+>/g, '').trim()}</a>`,
+      ({ id, text, subs }) =>
+        `<div class="chapter"><a class="level2" href="#${id}"${subs ? ' aria-expanded="false"' : ''}>${text}</a>` +
+        (subs ? `<div class="subs">${subs}</div>` : '') +
+        '</div>',
     )
     .join('');
 }

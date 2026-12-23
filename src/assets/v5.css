@@ -365,6 +365,21 @@
   font-weight: 600;
   color: var(--mx-text);
 }
+.reader aside .chapter:not(.open) .subs {
+  display: none;
+}
+.reader aside [aria-expanded] {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+}
+.reader aside [aria-expanded]:after {
+  content: '+';
+  color: var(--mx-green);
+}
+.reader aside [aria-expanded='true']:after {
+  content: '−';
+}
 .reader aside .level3 {
   padding-left: 26px;
   font-size: 12px;
