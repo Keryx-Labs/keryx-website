@@ -12,6 +12,7 @@ import {
   type Utxo,
 } from "@/lib/wallet";
 import { api, type UtxoEntry } from "@/lib/api";
+import { broadcastSpend, conflictingOutpoint, spendableUtxos, withoutSpent } from "@/lib/broadcast";
 import { useWallet } from "@/context/WalletContext";
 import { loadRecipients, saveRecipients, MAX_NAME, MAX_RECIPIENTS, type Recipient } from "@/lib/recipients";
 import WalletUnlock from "@/components/WalletUnlock";
@@ -145,6 +146,10 @@ const COMPOUND_FETCH_LIMIT    = 2000;  // 25 batches × 80
 const COMPOUND_GROUP_DELAY_MS = 500;
 // Delay between rounds to let the mempool settle before re-fetching.
 const COMPOUND_ROUND_DELAY_MS = 4_000;
+
+/** Confirmed, and past the maturity of mined coins. */
+const isMature = (u: UtxoEntry, daa: number) =>
+  u.block_daa_score > 0 && !(u.is_coinbase && daa > 0 && u.block_daa_score + 1000 > daa);
 
 /** What a consolidation is expected to take; its fee is the most a run may spend. */
 interface CompoundCost { utxos: number; txs: number; rounds: number; feeSompi: number }
@@ -317,9 +322,16 @@ function Dashboard() {
       if (typedFee !== null && !(typedFee >= 0)) throw new Error("Invalid fee");
       if (!recipient.startsWith(`${ADDRESS_PREFIX}:`)) throw new Error(`Invalid destination address (must start with ${ADDRESS_PREFIX}:)`);
 
-      const [utxos, info] = await Promise.all([api.utxos(key.address, COMPOUND_FETCH_LIMIT), api.info()]);
-      const walletUtxos: Utxo[] = utxos.map((u) => ({ ...u }));
+      const info = await api.info();
       const daa = info?.last_daa_score ?? lastDaaScore;
+      const enough = amountSompi + (typedFee ?? transactionFeeSompi(daa, 1, 2));
+      const utxos = await spendableUtxos(
+        key.address, COMPOUND_FETCH_LIMIT,
+        (list) => list.filter((u) => isMature(u, daa)).reduce((sum, u) => sum + u.amount_sompi, 0) >= enough,
+        () => setSendMsg("Waiting for the change of your last transaction…")
+      );
+      setSendMsg("");
+      const walletUtxos: Utxo[] = utxos.map((u) => ({ ...u }));
 
       setSendStatus("signing");
       // The minimum follows the number of inputs, which can grow with the fee.
@@ -355,8 +367,7 @@ function Dashboard() {
     }
     setSendStatus("broadcasting");
     try {
-      const result = await api.broadcast(review.tx);
-      setLastTxId(result.transaction_id);
+      setLastTxId(await broadcastSpend(key.address, review.tx));
       setSendStatus("success");
       setSendMsg("Transaction sent!");
       setRecipient("");
@@ -370,7 +381,11 @@ function Dashboard() {
     } catch (e: unknown) {
       setReview(null);
       setSendStatus("error");
-      setSendMsg(e instanceof Error ? e.message : String(e));
+      setSendMsg(
+        conflictingOutpoint(e)
+          ? "One of these coins was just used by another transaction. Nothing has been sent: review the payment again."
+          : e instanceof Error ? e.message : String(e)
+      );
     }
   }
 
@@ -420,9 +435,8 @@ function Dashboard() {
         const daa = (await api.info())?.last_daa_score ?? daaScore;
 
         // Filter out unconfirmed, immature coinbase, and already-spent UTXOs.
-        const mature = utxos.filter(
-          (u) => u.block_daa_score > 0
-            && !(u.is_coinbase && daa > 0 && u.block_daa_score + 1000 > daa)
+        const mature = withoutSpent(key.address, utxos).filter(
+          (u) => isMature(u, daa)
             && !spentKeys.has(`${u.transaction_id}:${u.index}`)
         );
 
@@ -480,11 +494,12 @@ function Dashboard() {
             // Counted before the answer: a failed call may still have gone through.
             spent += feeSompi;
             try {
-              await api.broadcast(tx);
+              await broadcastSpend(key.address, tx);
             } catch (e: unknown) {
-              // "already accepted" means the tx went through on a previous attempt — treat as success.
-              const msg = e instanceof Error ? e.message : String(e);
-              if (!msg.includes("already accepted")) throw e;
+              // Another transaction holds a coin of this batch: the next round picks up the others.
+              if (!conflictingOutpoint(e)) throw e;
+              spent -= feeSompi;
+              return;
             }
             // Mark UTXOs as spent so they're excluded from subsequent rounds.
             batch.forEach((u) => spentKeys.add(`${u.transaction_id}:${u.index}`));
@@ -604,6 +619,7 @@ function Dashboard() {
                 )}
               </div>
             )}
+            {sendStatus === "loading-utxos" && sendMsg && <div className={v6.notice}>{sendMsg}</div>}
             {sendStatus === "error" && <div className={`${v6.notice} ${v6.error}`}>Error: {sendMsg}</div>}
 
             {review ? (

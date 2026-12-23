@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { api, AiProviders, sompiToKrx } from "@/lib/api";
+import { api, AiProviders, sompiToKrx, UtxoEntry } from "@/lib/api";
 import {
   buildInferenceTx, buildRequestPartTx, inferenceChangeFits, IS_TESTNET, selectInferenceUtxos, SUBNETWORK_ID_AI_REQUEST,
 } from "@/lib/wallet";
+import { broadcastSpend, conflictingOutpoint, isCohortChange, spendableUtxos } from "@/lib/broadcast";
 import {
   bytesToHex, cohortSeed, compressBytes, compressPrompt, deriveRequestSecret, hexToBytes, maxPrivatePromptLen, maxRequestPayloadLen, openResponseBytes,
   openResponseText, requestPartPayloadHex, sealRecipients, sealRequest, sealRequestInParts, SUBNETWORK_ID_AI_REQUEST_PART,
@@ -111,6 +112,8 @@ const rewardFor = (model: TierModel, maxTokens: number, flat: boolean) =>
   flat ? Math.round(model.minKrx * 1e8) : (LEGACY_BASE_SOMPI[model.tier] ?? 0) + Math.ceil(maxTokens / 64) * TOKEN_STEP_SOMPI;
 /** Attempts per request part before the request is given up. */
 const PART_ATTEMPTS = 3;
+/** Times a request is sealed: again when its miners changed, or when a coin it spends was already used. */
+const SEAL_ATTEMPTS = 4;
 /** Largest prompt an H19 request to `model` sends in parts: two sealed bytes per token of its context. */
 const splitRoomFor = (model: TierModel) => (model.context ? 2 * model.context - 16 : 0);
 const flatCapFor = (model: TierModel, h19: boolean, promptBytes: number) =>
@@ -243,6 +246,7 @@ function Chat() {
   const [webEndpoint, setWebEndpoint] = useState(DEFAULT_WEB_ENDPOINT);
   const [webSettingsOpen, setWebSettingsOpen] = useState(false);
   const [searching, setSearching] = useState(false);
+  const [awaitingChange, setAwaitingChange] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [balance, setBalance] = useState<number | null>(null);
   const [daa, setDaa] = useState(0);
@@ -262,9 +266,6 @@ function Chat() {
   const models = lineupAt(daa);
   const model = models[Math.min(tier, models.length - 1)];
 
-  // Outpoints spent by requests of this session: the confirmed UTXO set still lists them until
-  // the spender is mined, and reusing one double-spends.
-  const spentOutpoints = useRef<Set<string>>(new Set());
   const conversationsRef = useRef<Conversation[]>([]);
   const firstAnswerAt = useRef<Map<string, number>>(new Map());
   conversationsRef.current = conversations;
@@ -485,7 +486,7 @@ function Chat() {
     setSending(true);
     setError(null);
     try {
-      const [allUtxos, info, firstLive] = await Promise.all([api.utxos(walletKey.address), api.info(), api.aiProviders()]);
+      const [info, firstLive] = await Promise.all([api.info(), api.aiProviders()]);
       const sendH19 = isH19Active(info.last_daa_score);
       const network = sendH19 ? await api.krxRate() : null;
       if (network && !network.active) throw new Error("The network has no KRX rate yet. Try again in a moment. Nothing has been sent.");
@@ -510,10 +511,9 @@ function Chat() {
         live = await api.aiProviders();
       }
       setProviders(live);
-      const utxos = allUtxos.filter((u) => !spentOutpoints.current.has(`${u.transaction_id}:${u.index}`));
       const affords = (total: number, { reward, fee }: typeof fundsFor) => inferenceChangeFits(total - reward - fee, reward, sendH19);
-      const totalOf = (list: typeof utxos) => list.reduce((sum, u) => sum + u.amount_sompi, 0);
-      const select = (funds: typeof fundsFor) => selectInferenceUtxos(utxos, funds.fee, funds.reward, info.last_daa_score, sendH19);
+      const totalOf = (list: UtxoEntry[]) => list.reduce((sum, u) => sum + u.amount_sompi, 0);
+      const select = (utxos: UtxoEntry[], funds: typeof fundsFor) => selectInferenceUtxos(utxos, funds.fee, funds.reward, info.last_daa_score, sendH19);
       const checkFunds = (total: number, funds: typeof fundsFor) => {
         if (affords(total, funds)) return;
         throw new Error(
@@ -521,33 +521,47 @@ function Chat() {
             `(${sompiToKrx(total)} KRX spendable right now; mined coins mature after 1,000 DAA). Nothing has been sent.`
         );
       };
-      let inputs = select(fundsFor);
+      const shownFee = sendH19 ? Math.ceil(shownCost / 10) : fundsFor.fee;
+      const shown = { reward: shownCost - shownFee, fee: shownFee };
+      const readUtxos = async () => {
+        try {
+          return await spendableUtxos(
+            walletKey.address, undefined, (list) => affords(totalOf(select(list, shown)), shown), () => setAwaitingChange(true)
+          );
+        } finally {
+          setAwaitingChange(false);
+        }
+      };
+      let utxos = await readUtxos();
+      let inputs = select(utxos, fundsFor);
       if (!affords(totalOf(inputs), fundsFor)) {
-        const shownFee = sendH19 ? Math.ceil(shownCost / 10) : fundsFor.fee;
-        const shown = { reward: shownCost - shownFee, fee: shownFee };
-        inputs = select(shown);
+        inputs = select(utxos, shown);
         checkFunds(totalOf(inputs), shown);
       }
 
-      // The first input seeds the target cohort, so the inputs are fixed before sealing.
-      const seed = cohortSeed(inputs[0].transaction_id, inputs[0].index);
       const keysOf = (list: AiProviders["cohort"]) => list.filter((p) => p.tier === tier).map((p) => p.escrow_pubkey);
-      let cohort = keysOf(live.cohort);
-      let windowKeys = keysOf(live.window);
-      if (cohort.length > 0) {
-        lastCohort.current.set(tier, { cohort, window: windowKeys, at: Date.now() });
-      } else {
-        const remembered = lastCohort.current.get(tier);
-        if (remembered && Date.now() - remembered.at < COHORT_MEMORY_MS) {
-          cohort = remembered.cohort;
-          windowKeys = remembered.window;
+      // The first input seeds the target cohort, so the inputs are fixed before sealing.
+      const target = (providers: AiProviders) => {
+        const seed = cohortSeed(inputs[0].transaction_id, inputs[0].index);
+        let cohort = keysOf(providers.cohort);
+        let windowKeys = keysOf(providers.window);
+        if (cohort.length > 0) {
+          lastCohort.current.set(tier, { cohort, window: windowKeys, at: Date.now() });
+        } else {
+          const remembered = lastCohort.current.get(tier);
+          if (remembered && Date.now() - remembered.at < COHORT_MEMORY_MS) {
+            cohort = remembered.cohort;
+            windowKeys = remembered.window;
+          }
         }
-      }
-      if (cohort.length === 0) {
-        throw new Error(`No miner is serving ${model.model} right now. Nothing has been sent.`);
-      }
-      const recipients = sealRecipients(seed, cohort, windowKeys);
-      const room = maxPrivatePromptLen(recipients.length, maxRequestPayloadLen(inputs.length, sendH19), sendH19);
+        if (cohort.length === 0) {
+          throw new Error(`No miner is serving ${model.model} right now. Nothing has been sent.`);
+        }
+        const recipients = sealRecipients(seed, cohort, windowKeys);
+        return { seed, recipients, room: maxPrivatePromptLen(recipients.length, maxRequestPayloadLen(inputs.length, sendH19), sendH19) };
+      };
+      let sealTo = target(live);
+      const { room } = sealTo;
       // A decision carries its encoded request alone: no history, no facts, no web.
       const decisionPrompt = async (): Promise<BuiltPrompt> => {
         let bytes = decisionBytes!;
@@ -645,30 +659,50 @@ function Chat() {
         throw new Error("Nothing has been sent.");
       }
 
-      const inParts = sendH19 && encodedBytes > room;
-      const sealArgs: SealRequestArgs = {
-        modelIdHex: model.id,
-        maxTokens: sentTokens,
-        inferenceRewardSompi: requestReward,
-        priorityFeeSompi: requestFee,
-        prompt: encoded,
-        recipientsHex: recipients,
-        secret: deriveRequestSecret(walletKey.privateKeyHex, seed),
-        schedule: info.last_daa_score >= KEY_SCHEDULE_2_DAA ? 2 : 1,
-        promptTokens: sendH19 ? promptTokens : undefined,
-      };
-      const { payloadHex, parts } = inParts
-        ? sealRequestInParts({ ...sealArgs, promptTokens: sealArgs.promptTokens! })
-        : { payloadHex: sealRequest(sealArgs), parts: [] as Uint8Array[] };
-      const built = buildInferenceTx(
-        utxos, walletKey.address, requestFee, walletKey.privateKeyHex, info.last_daa_score,
-        payloadHex, SUBNETWORK_ID_AI_REQUEST, { pubkeyHex: "", amountSompi: requestReward, vault: true, freeVault: sendH19 }, inputs
-      );
-      const res = await api.broadcast(built.tx);
-      for (const input of built.tx.inputs) spentOutpoints.current.add(`${input.transaction_id}:${input.index}`);
+      let txId: string;
+      let parts: Uint8Array[] = [];
+      for (let attempt = 1; ; attempt++) {
+        const sealArgs: SealRequestArgs = {
+          modelIdHex: model.id,
+          maxTokens: sentTokens,
+          inferenceRewardSompi: requestReward,
+          priorityFeeSompi: requestFee,
+          prompt: encoded,
+          recipientsHex: sealTo.recipients,
+          secret: deriveRequestSecret(walletKey.privateKeyHex, sealTo.seed),
+          schedule: info.last_daa_score >= KEY_SCHEDULE_2_DAA ? 2 : 1,
+          promptTokens: sendH19 ? promptTokens : undefined,
+        };
+        const sealed = sendH19 && encodedBytes > sealTo.room
+          ? sealRequestInParts({ ...sealArgs, promptTokens })
+          : { payloadHex: sealRequest(sealArgs), parts: [] };
+        parts = sealed.parts;
+        const built = buildInferenceTx(
+          utxos, walletKey.address, requestFee, walletKey.privateKeyHex, info.last_daa_score,
+          sealed.payloadHex, SUBNETWORK_ID_AI_REQUEST, { pubkeyHex: "", amountSompi: requestReward, vault: true, freeVault: sendH19 }, inputs
+        );
+        try {
+          txId = await broadcastSpend(walletKey.address, built.tx);
+          break;
+        } catch (e) {
+          const coinUsed = conflictingOutpoint(e) !== null;
+          if (attempt >= SEAL_ATTEMPTS || !(coinUsed || isCohortChange(e))) throw e;
+          if (coinUsed) {
+            utxos = await readUtxos();
+            const paid = { reward: requestReward, fee: requestFee };
+            inputs = select(utxos, paid);
+            checkFunds(totalOf(inputs), paid);
+          } else {
+            await new Promise((r) => setTimeout(r, 1_000));
+          }
+          live = await api.aiProviders();
+          setProviders(live);
+          sealTo = target(live);
+        }
+      }
       const message: ChatMessage = {
-        id: res.transaction_id, question, model: model.name, maxTokens: sentTokens, costSompi: requestCost, sentAt: Date.now(),
-        seedHex: bytesToHex(seed), recipients: recipients.length, contextUsed: used, status: "pending",
+        id: txId, question, model: model.name, maxTokens: sentTokens, costSompi: requestCost, sentAt: Date.now(),
+        seedHex: bytesToHex(sealTo.seed), recipients: sealTo.recipients.length, contextUsed: used, status: "pending",
         factsBytes: byteLength(factsBlock) || undefined,
         sources,
         decision: decisionInfo,
@@ -686,7 +720,7 @@ function Chat() {
       setBalance((b) => (b === null ? b : b - requestCost));
       // A request missing a part is cancelled after about a minute and its reward burned.
       sending: for (const [index, data] of parts.entries()) {
-        const partTx = buildRequestPartTx(requestPartPayloadHex(res.transaction_id, index, data), SUBNETWORK_ID_AI_REQUEST_PART);
+        const partTx = buildRequestPartTx(requestPartPayloadHex(txId, index, data), SUBNETWORK_ID_AI_REQUEST_PART);
         for (let attempt = 1; ; attempt++) {
           try {
             await api.broadcast(partTx);
@@ -1035,6 +1069,7 @@ function Chat() {
                 <button onClick={() => setWebSettingsOpen((v) => !v)} className="px-1 hover:underline" title="Which relay runs the search">⚙</button>
                 {searching ? <span className="animate-pulse"> searching…</span> : null}
               </span>
+              {awaitingChange && <span className="animate-pulse">waiting for the change of your last transaction…</span>}
             </div>
             {webSettingsOpen && (
               <div className="text-[11px] flex flex-col gap-1" style={{ color: "var(--mx-dim)" }}>
