@@ -472,32 +472,22 @@ function emission(info) {
         billion(info.burned_krx) + ' of ' + billion(mined) + ' mined',
       ) +
       tile('Circulating', billion(info.circulating_supply_krx) + ' KRX', 'mined minus burned') +
-      tile(
-        'Block reward',
-        fmt(info.block_reward_krx, 4) + ' KRX',
-        fmt(info.block_reward_krx * 10, 2) + ' KRX per second',
-      ) +
+      tile('Block reward', fmt(info.block_reward_krx, 4) + ' KRX', 'lowered every month') +
       tile('Halving', 'every 4 years', fmt((100 * years[3].total) / total) + '% mined by year 4') +
       '</div>',
   );
-  const tokens = active('.panel') === 'Total mined',
-    shown = years.slice(0, 48),
-    totals = [0, ...shown.map((v) => v.total / 1e9)];
+  const totals = [0, ...years.slice(0, 48).map((v) => v.total / 1e9)];
   chart(
-    tokens
-      ? totals.map((v, i) => [i ? 'End of year ' + i : 'Genesis', v])
-      : shown.map((v, i) => ['Year ' + (i + 1), v.rate]),
-    tokens ? 'billion KRX' : 'KRX/s',
+    totals.map((v, i) => [i ? 'End of year ' + i : 'Genesis', v]),
+    'billion KRX',
     undefined,
-    tokens ? { main: 'mined', label: 'net of burns', values: totals.map((v) => v * kept) } : undefined,
+    { main: 'mined', label: 'net of burns', values: totals.map((v) => v * kept) },
   );
   write(
     '#legend',
-    tokens
-      ? '<span class="mined">Mined</span><span class="net">Net of burns, if ' +
-          fmt(100 * burnShare, 1) +
-          '% keeps being burned as so far</span>'
-      : '',
+    '<span class="mined">Mined</span><span class="net">Net of burns, if ' +
+      fmt(100 * burnShare, 1) +
+      '% keeps being burned as so far</span>',
   );
   write(
     '#milestones',
@@ -508,7 +498,7 @@ function emission(info) {
       })
       .join(''),
   );
-  const annual = $$('.options [aria-pressed=true]')[1].textContent === 'Yearly';
+  const annual = active('.panel:has(#schedule)') === 'Yearly';
   const rows = annual ? years : months,
     brief = annual ? 15 : 36,
     shownRows = allPeriods ? rows : rows.slice(0, brief);
@@ -516,14 +506,14 @@ function emission(info) {
     new Date(t).toLocaleDateString('en-US', { timeZone: 'UTC', month: 'short', year: 'numeric' });
   const cells = (list) => '<tr>' + list.map((v) => '<td>' + v + '</td>').join('') + '</tr>';
   const divider = (text, halving) =>
-    `<tr class="divider${halving ? ' halving' : ''}"><td colspan="9">${text}</td></tr>`;
+    `<tr class="divider${halving ? ' halving' : ''}"><td colspan="8">${text}</td></tr>`;
   // Years are grouped by halving, months by year.
   const heading = (at) => {
     const halving = at / (annual ? 4 : 48);
     if (Number.isInteger(halving))
       return divider(
         halving
-          ? `Halving ${halving} · ${annual ? `years ${at + 1} to ${at + 4}` : `year ${at / 12 + 1}`} · ${fmt(rows[at].rate, 8)} KRX per second`
+          ? `Halving ${halving} · ${annual ? `years ${at + 1} to ${at + 4}` : `year ${at / 12 + 1}`} · ${fmt(rows[at].block, 8)} KRX per block`
           : annual
             ? 'Genesis · years 1 to 4'
             : 'Genesis · year 1',
@@ -539,7 +529,6 @@ function emission(info) {
           at + 1,
           date(r.start),
           fmt(r.daa),
-          fmt(r.rate, 8),
           fmt(r.block, 8),
           fmt(r.amount),
           fmt(r.total),
@@ -554,7 +543,6 @@ function emission(info) {
       'Tail',
       '—',
       fmt(months.length * monthDaa),
-      '0.0000001',
       '0.00000001',
       '≈ ' + fmt(1e-7 * 2629800, 2) + ' / month',
       '—',
@@ -568,7 +556,6 @@ function emission(info) {
         annual ? 'Year' : 'Month',
         'Start',
         'Start DAA',
-        'KRX / second',
         'KRX / block',
         'Period KRX',
         'Total mined',
