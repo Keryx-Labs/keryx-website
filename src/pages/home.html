@@ -649,15 +649,11 @@
     </div>
     <div class="console">
       <div class="console-top">
-        <span><span class="beacon"></span> Inference example</span><button id="replay">Replay</button>
+        <span><span class="beacon"></span> On-chain inferences</span><button id="replay">Next</button>
       </div>
-      <div class="command">
-        <b>$</b> <span id="prompt">Should this agent move 60% to stablecoins?</span><i></i>
-      </div>
-      <div class="progress">
-        <span>Prompt sealed</span><span>Model executed</span><span>Audit passed</span>
-      </div>
-      <div class="answer">Yes, 0.82. No, 0.18. Audited, and sealed on the way back.</div>
+      <div class="command"><b>$</b> <span id="prompt"></span><i></i></div>
+      <div class="progress"><span></span><span></span><span></span></div>
+      <div class="answer"></div>
     </div>
   </section>
   <section id="tokenomics" class="pair">
@@ -802,8 +798,10 @@
         </li>
       </ul>
     </details>
-    <details>
-      <summary><small>Phase 6</small>The Cross-Chain Oracle</summary>
+    <details class="current">
+      <summary>
+        <small>Phase 6</small>The Cross-Chain Oracle <span class="tag">In progress</span>
+      </summary>
       <ul>
         <li>
           ☑ Keryx Gateway: an OpenAI-compatible API that lets agents and applications use Keryx models

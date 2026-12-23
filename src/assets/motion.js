@@ -51,10 +51,56 @@
   rack.onpointerleave = () => rack.style.setProperty('--tilt', '0deg');
   const terminal = document.querySelector('.console'),
     prompt = terminal.querySelector('#prompt');
-  const original = prompt.textContent,
-    logs = [...terminal.querySelectorAll('.progress span,.answer')];
-  let timer,
-    seen = false;
+  const logs = [...terminal.querySelectorAll('.progress span,.answer')];
+  // The latest answered requests, read from the chain; saved ones until they load.
+  let requests = snapshot.inferences,
+    current = 0,
+    original = '',
+    timer,
+    visible = false;
+  const wait = (ms) =>
+    ms < 60000
+      ? fmt(ms / 1000, 1) + ' s'
+      : Math.floor(ms / 60000) + ' min ' + Math.floor((ms / 1000) % 60) + ' s';
+  const since = (t) => {
+    const min = Math.max(1, Math.floor((Date.now() - t) / 60000));
+    return min < 60
+      ? min + ' min ago'
+      : min < 2880
+        ? Math.floor(min / 60) + ' h ago'
+        : Math.floor(min / 1440) + ' days ago';
+  };
+  function fill() {
+    const r = requests[current % requests.length],
+      count = (n, word) => fmt(n) + ' ' + word + (n === 1 ? '' : 's');
+    original = `${r.max_tokens ? 'Text' : 'Decision'} request to ${modelName(r.model)}, ${since(r.timestamp_ms)}`;
+    prompt.textContent = original;
+    logs[0].textContent = 'Sealed to ' + count(r.sealed_recipients, 'miner');
+    logs[1].textContent = 'First answer after ' + wait(r.delay_ms);
+    logs[2].textContent = count(r.sealed_answers, 'answer') + ' on-chain';
+    logs[3].textContent = `Reward ${fmt(r.inference_reward / 1e8, 4)} KRX, fee ${fmt(r.priority_fee / 1e8, 4)} KRX burned. `;
+    const link = document.createElement('a');
+    link.className = 'textlink';
+    link.href = './detail/?tx=' + encodeURIComponent(r.tx_id);
+    link.textContent = 'View transaction';
+    logs[3].append(link);
+  }
+  const refresh = () =>
+    api('infer/stats?period=7d')
+      .then((d) => {
+        const list = d.recent.filter((r) => r.sealed && r.answered && r.delay_ms != null);
+        if (!list.length) return;
+        const first = requests === snapshot.inferences;
+        requests = list;
+        if (first) {
+          current = 0;
+          const running = terminal.classList.contains('running');
+          cancel();
+          fill();
+          if (running) replay();
+        }
+      })
+      .catch(() => {});
   cancel = () => {
     clearTimeout(timer);
     terminal.classList.remove('running');
@@ -64,7 +110,6 @@
   };
   function replay() {
     cancel();
-    seen = true;
     terminal.classList.add('running');
     let i = 0;
     function step() {
@@ -73,6 +118,7 @@
         const n = i - original.length - 1;
         if (n >= logs.length) {
           cancel();
+          timer = setTimeout(next, 6000);
           return;
         }
         chips.forEach((el, k) => el.classList.toggle('transfer', n === k));
@@ -82,10 +128,35 @@
     }
     step();
   }
-  terminal.querySelector('#replay').onclick = replay;
+  function next() {
+    if (!visible || document.hidden) {
+      timer = setTimeout(next, 2000);
+      return;
+    }
+    // Reading or following the link holds the current request.
+    if (terminal.matches(':hover, :focus-within') && document.activeElement?.id !== 'replay') {
+      timer = setTimeout(next, 2000);
+      return;
+    }
+    advance();
+  }
+  function advance() {
+    current = (current + 1) % requests.length;
+    cancel();
+    fill();
+    if (!paused) replay();
+  }
+  fill();
+  refresh();
+  setInterval(() => {
+    if (!document.hidden) refresh();
+  }, 60000);
+  terminal.querySelector('#replay').onclick = advance;
   new IntersectionObserver(
     (entries) => {
-      if (entries[0].isIntersecting && !paused && !seen) replay();
+      const entered = entries[0].isIntersecting && !visible;
+      visible = entries[0].isIntersecting;
+      if (entered && !paused && !terminal.classList.contains('running')) replay();
     },
     { threshold: 0.45 },
   ).observe(terminal);

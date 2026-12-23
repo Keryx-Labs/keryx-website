@@ -702,7 +702,7 @@ These protections, combined with a configurable inbound peer limit (\`--maxinpee
 - [x] Eight tiers, decision models and tier reserve (H18 — DAA 171,205,000): lineup from Kev-4B on 8 GB to DeepSeek-V4.1-Flash on 141 GB; tiers 0 and 1 answer typed decisions for agents; the tier shortfall of tiers 0 to 4 funds tiers 5 to 7 above 100% instead of being burned; every tier audited and held to a 32,768-token context
 - [x] First Contact (H19 — DAA 189,350,000): nine models from 8 GB to 141 GB cards, a 64k context and answers up to 4,096 tokens on every tier, prices set in dollars and paid in KRX at the network rate, strikes counted per tier
 
-### Phase 6 — The Cross-Chain Oracle
+### Phase 6 — The Cross-Chain Oracle (In progress)
 - [x] Keryx Gateway: an OpenAI-compatible API that lets agents and applications use Keryx models without running a node, paid in KRX or in USDC with x402
 - [ ] Base and Solana bridges: smart contract → AiRequest → Keryx → result → callback. First version delivered on Solana (in progress)
 - [ ] Partnerships with AI agent projects and open-source model developers (in progress)

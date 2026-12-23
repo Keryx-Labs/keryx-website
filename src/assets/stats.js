@@ -154,31 +154,6 @@
       showAll('peers', list.length, 10)
     );
   }
-  const models = {
-    'kev-4b': 'Kev 4B',
-    'glide-9b': 'GLiDE 9B',
-    'gemma-4-26b-a4b': 'Gemma-4 26B A4B',
-    'gemma-4-26b-a4b-iq3m': 'Gemma-4 26B A4B',
-    'cerno-27b': 'Cerno 27B',
-    'inkling-2-mini': 'Inkling 2 Mini',
-    'inkling-2-mini-q6k': 'Inkling 2 Mini',
-    'qwen3.8-27b-turbo': 'Qwen3.8 27B TURBO',
-    'qwen4-35b-a3b': 'Qwen4 35B A3B',
-    'ling-3.2-air': 'Ling 3.2 air',
-    'glm-5.3-flash': 'GLM-5.3 Flash',
-    'deepseek-v4.1-flash': 'DeepSeek-V4.1 Flash',
-    'deepseek-v4.1-flash-1214': 'DeepSeek-V4.1 Flash 1214',
-    'qwen3.5-9b-abliterated': 'Qwen3.5 9B',
-    'glm-4-9b-0414': 'GLM-4 9B',
-    'gemma-4-12b-abliterated': 'Gemma-4 12B',
-    'qwen3.6-27b': 'Qwen3.6 27B',
-    'qwen3.8-27b': 'Qwen3.8 27B',
-    'kimi-linear-48b': 'Kimi-Linear 48B',
-    'deepseek-v4-flash': 'DeepSeek-V4 Flash',
-    'qwen3-8b-abliterated': 'Qwen3 8B',
-    'mistral-7b-v0.3': 'Mistral 7B v0.3',
-  };
-  const modelName = (m) => safe(Object.hasOwn(models, m) ? models[m] : m);
   const delayHelp =
     'Time between the block that carries the request and the block that carries its first answer. It is not the wait seen by the requester.';
   // A request still unanswered after this long will not be: its service window is over.
