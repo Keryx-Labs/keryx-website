@@ -37,7 +37,7 @@ const CORE_FACTS =
   "- Encrypted inference: the prompt is encrypted end to end to the miners of the tier, and the answer is encrypted back to the requester; the chain only carries ciphertext.\n" +
   "- Model tiers by GPU memory until H18 (DAA 171,205,000, 5 December 2026): tier 0 Qwen3.5-9B (8 GB), tier 1 GLM-4-9B (12 GB), tier 2 Gemma-4-12B (16 GB), tier 3 Qwen3.8-27B (24 GB), tier 4 Kimi-Linear-48B (32 GB).\n" +
   "- Model tiers from H18: tier 0 Kev-4B (8 GB, decisions), tier 1 GLiDE-9B (12 GB, decisions), tier 2 Gemma-4-26B-A4B (16 GB), tier 3 Inkling-2-Mini (24 GB), tier 4 Qwen3.8-27B TURBO (32 GB), tier 5 Ling-3.2-air (80 GB), tier 6 GLM-5.3-Flash (96 GB), tier 7 DeepSeek-V4.1-Flash (141 GB). Tiers below 100 % tier reward fund a tier reserve that pays tiers 5 to 7 above 100 %.\n" +
-  "- Roadmap: phases 1-4 delivered (genesis, economy, multi-model oracle, Proof-of-Model); phase 5 in progress (encrypted and verifiable inference delivered, sharded large models in progress); phase 6 next (Ethereum and Solana bridges, on-chain agent demo, model query API).\n" +
+  "- Roadmap: phases 1-5 delivered (genesis, economy, multi-model oracle, Proof-of-Model, encrypted and verifiable inference up to First Contact at DAA 189,350,000). Phase 6 in progress: the Keryx Gateway for agents is delivered, the Base and Solana bridges come last. Phase 7 is research: model split and VRAM pooling.\n" +
   "- Software: keryxd node, keryx-miner (NVIDIA 8 GB+, Linux, Windows, HiveOS), web wallet, desktop wallet, browser extension, mobile wallet, explorer at keryx-labs.com.\n";
 
 export interface WhitepaperSection {

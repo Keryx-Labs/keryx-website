@@ -1,5 +1,5 @@
 <div class="wrap inner"><div class="pageHero"><div><div class="eyebrow">Research</div><h1>Whitepaper</h1><p>Version 1.7 — December 2026</p>
-</div><div class="art"><canvas class="object" aria-hidden="true"></canvas></div><button class="stopArt" title="Pause animation" aria-label="Pause animation"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 4h4v16H6zm8 0h4v16h-4z"/></svg></button></div><button class="btn" id="print"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h8l5 5v13H5V3zM14 3v6h5M9 13h6m-6 4h5"/></svg>Print / Save PDF</button><div class="reader"><aside><h3>Contents</h3><a href="#abstract">Abstract</a><a href="#1-introduction">1. Introduction</a><a href="#2-use-cases">2. Use Cases</a><a href="#3-background-the-ghostdag-protocol">3. Background: The GHOSTDAG Protocol</a><a href="#4-proof-of-work-proof-of-model">4. Proof of Work: Proof-of-Model</a><a href="#5-proof-of-model-possession-as-consensus">5. Proof-of-Model: Possession as Consensus</a><a href="#6-economic-model">6. Economic Model</a><a href="#7-network-architecture">7. Network Architecture</a><a href="#8-security-analysis">8. Security Analysis</a><a href="#9-roadmap">9. Roadmap</a><a href="#10-conclusion">10. Conclusion</a><a href="#appendix-a-key-constants">Appendix A — Key Constants</a><a href="#appendix-b-wavemix-reference-implementation-c">Appendix B — wave_mix Reference Implementation (C)</a><a href="#appendix-c-ai-transaction-payload-binary-formats">Appendix C — AI Transaction Payload Binary Formats</a><a href="#appendix-d-mining-pool-integration">Appendix D — Mining Pool Integration</a></aside><article><h1 id="keryx-a-blockdag-protocol-for-proof-of-model-mining-and-uncensored-ai-inference">Keryx: A BlockDAG Protocol for Proof-of-Model Mining and Uncensored AI Inference</h1>
+</div><div class="art"><canvas class="object" aria-hidden="true"></canvas></div><button class="stopArt" title="Pause animation" aria-label="Pause animation"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 4h4v16H6zm8 0h4v16h-4z"/></svg></button></div><button class="btn" id="print"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h8l5 5v13H5V3zM14 3v6h5M9 13h6m-6 4h5"/></svg>Print / Save PDF</button><div class="reader"><aside><h3>Contents</h3>{{contents}}</aside><article><h1 id="keryx-a-blockdag-protocol-for-proof-of-model-mining-and-uncensored-ai-inference">Keryx: A BlockDAG Protocol for Proof-of-Model Mining and Uncensored AI Inference</h1>
 <p><strong>Version 1.7 — December 2026</strong></p>
 
 <p><em>keryx-labs.com</em></p>
@@ -142,9 +142,9 @@
 <p>The block body carries a <code>PomProof</code> holding every weight tile the walk read, each with its Merkle range proof to the tier's root; steps that land in the context pad carry no tile. Verification re-executes the entire walk and checks:</p>
 
 <ol>
-<li><span>▸</span><span>Every weight tile resolves, at the offset the walk derived, to the pinned root <code>R_T</code> of the declared tier.</span></li>
+<li><span>Every weight tile resolves, at the offset the walk derived, to the pinned root <code>R_T</code> of the declared tier.</span></li>
 
-<li><span>▸</span><span>The final state derived by the re-walk equals <code>header.pom_final_state</code>, and its PoW value meets the target.</span></li>
+<li><span>The final state derived by the re-walk equals <code>header.pom_final_state</code>, and its PoW value meets the target.</span></li>
 
 </ol>
 <p>A miner who does not hold the weights cannot produce the tiles the walk demands; a miner who holds a <em>different</em> model fails the root check. Every step is re-executed, so there is no sampling.</p>
@@ -397,15 +397,15 @@ reward_per_block(month m)  = ceil(reward_per_second / 10)  [sompi]
 <p>The 20 % bond turns availability into a priced commitment:</p>
 
 <ol>
-<li><span>▸</span><span>Miner locks 20 % of the block subsidy as a service bond, timelocked for 792,000 DAA (~22 h).</span></li>
+<li><span>Miner locks 20 % of the block subsidy as a service bond, timelocked for 792,000 DAA (~22 h).</span></li>
 
-<li><span>▸</span><span>If they serve their assignments: the bond is recovered in a claim transaction whose fee is amortised across every matured output in the batch.</span></li>
+<li><span>If they serve their assignments: the bond is recovered in a claim transaction whose fee is amortised across every matured output in the batch.</span></li>
 
-<li><span>▸</span><span>If they miss an assignment: the first strike burns 5 bond outputs; the second burns all burnable escrow; a third strike burns the miner cut outright for 24 h.</span></li>
+<li><span>If they miss an assignment: the first strike burns 5 bond outputs; the second burns all burnable escrow; a third strike burns the miner cut outright for 24 h.</span></li>
 
-<li><span>▸</span><span>Users pay <code>priority_fee</code> (min 0.3 KRX, burned) + <code>inference_reward</code> (drawn among the credited responders that pass their audit since H15) per AiRequest.</span></li>
+<li><span>Users pay <code>priority_fee</code> (min 0.3 KRX, burned) + <code>inference_reward</code> (drawn among the credited responders that pass their audit since H15) per AiRequest.</span></li>
 
-<li><span>▸</span><span>Since H15, every answer is audited: a missing or invalid opening is a strike (§5.6).</span></li>
+<li><span>Since H15, every answer is audited: a missing or invalid opening is a strike (§5.6).</span></li>
 
 </ol>
 <p>The loop prices <em>availability</em> through the strikes and <em>correctness</em> through the audits, both measured by consensus — see §8.2.</p>
@@ -493,13 +493,13 @@ reward_per_block(month m)  = ceil(reward_per_second / 10)  [sompi]
 <p>The Keryx miner is a GPU-first application with four responsibilities:</p>
 
 <ol>
-<li><span>▸</span><span><strong>Proof-of-work</strong> — PoM possession walk over the resident model weights, via CUDA</span></li>
+<li><span><strong>Proof-of-work</strong> — PoM possession walk over the resident model weights, via CUDA</span></li>
 
-<li><span>▸</span><span><strong>Proof assembly</strong> — the walk's tiles and their Merkle range proofs, attached to the block body</span></li>
+<li><span><strong>Proof assembly</strong> — the walk's tiles and their Merkle range proofs, attached to the block body</span></li>
 
-<li><span>▸</span><span><strong>LLM inference</strong> — open-weight GGUF models via llama.cpp, loaded in-process</span></li>
+<li><span><strong>LLM inference</strong> — open-weight GGUF models via llama.cpp, loaded in-process</span></li>
 
-<li><span>▸</span><span><strong>Audit</strong> — commits each answer's computation trace and publishes the openings the chain draws (§5.6)</span></li>
+<li><span><strong>Audit</strong> — commits each answer's computation trace and publishes the openings the chain draws (§5.6)</span></li>
 
 </ol>
 <p><strong>Supported models:</strong></p>
@@ -620,7 +620,7 @@ reward_per_block(month m)  = ceil(reward_per_second / 10)  [sompi]
 <li><span>☑</span><span> <!-- -->Web wallet integration</span></li>
 
 </ul>
-<h3 id="phase-2-economy-completed">Phase 2 — Economy (Completed)</h3>
+<h3 id="phase-2-economy-completed">Phase 2 — Economy (Completed — DAA 0, since genesis)</h3>
 <ul>
 <li><span>☑</span><span> <!-- -->20% escrow routing (CSV-locked, auto-claim in miner)</span></li>
 
@@ -635,7 +635,7 @@ reward_per_block(month m)  = ceil(reward_per_second / 10)  [sompi]
 <li><span>☑</span><span> <!-- -->Minimum transaction fee: 0.3 KRX</span></li>
 
 </ul>
-<h3 id="phase-3-multi-model-oracle-deployed-daa-15550000">Phase 3 — Multi-Model Oracle (Deployed — DAA 15,550,000)</h3>
+<h3 id="phase-3-multi-model-oracle-deployed-daa-15550000">Phase 3 — Multi-Model Oracle (Completed — DAA 15,550,000)</h3>
 <ul>
 <li><span>☑</span><span> <!-- -->Multi-model support: TinyLlama-1.1B, DeepSeek-R1-8B, DeepSeek-R1-32B, LLaMA-3.3-70B</span></li>
 
@@ -656,7 +656,7 @@ reward_per_block(month m)  = ceil(reward_per_second / 10)  [sompi]
 <li><span>☑</span><span> <!-- -->CUDA inference support (candle-core, VRAM-aware multi-model placement)</span></li>
 
 </ul>
-<h3 id="phase-4-proof-of-model-holder-economics-deployed-daa-37780000">Phase 4 — Proof-of-Model &amp; Holder Economics (Deployed — DAA 37,780,000)</h3>
+<h3 id="phase-4-proof-of-model-holder-economics-deployed-daa-37780000">Phase 4 — Proof-of-Model &amp; Holder Economics (Completed — DAA 37,780,000)</h3>
 <ul>
 <li><span>☑</span><span> <!-- -->PoM: KeryxHash matrix-multiply replaced by a data-dependent walk over the resident model weights (possession proof, one GPU = one tier)</span></li>
 
@@ -681,7 +681,7 @@ reward_per_block(month m)  = ceil(reward_per_second / 10)  [sompi]
 <li><span>☑</span><span> <!-- -->Full re-walk and reward vault (H8 — DAA 79,210,000): verification re-executes the whole walk over 1 KiB weight tiles; inference rewards held in a keyless vault and minted to the winning responder</span></li>
 
 </ul>
-<h3 id="phase-5-scaling-sovereign-intelligence-in-progress">Phase 5 — Scaling &amp; Sovereign Intelligence <em>(In progress)</em></h3>
+<h3 id="phase-5-scaling-sovereign-intelligence-in-progress">Phase 5 — Scaling &amp; Sovereign Intelligence (Completed — DAA 189,350,000)</h3>
 <ul>
 <li><span>☑</span><span> <!-- -->Stateful models with persistent memory: earlier exchanges travel with each request, so a request can build on earlier answers</span></li>
 
@@ -697,25 +697,29 @@ reward_per_block(month m)  = ceil(reward_per_second / 10)  [sompi]
 
 <li><span>☑</span><span> <!-- -->Eight tiers, decision models and tier reserve (H18 — DAA 171,205,000): lineup from Kev-4B on 8 GB to DeepSeek-V4.1-Flash on 141 GB; tiers 0 and 1 answer typed decisions for agents; the tier shortfall of tiers 0 to 4 funds tiers 5 to 7 above 100% instead of being burned; every tier audited and held to a 32,768-token context</span></li>
 
-<li><span>☐</span><span> <strong>The network is the model</strong> <em>(research, resumes after H18)</em>: split a large model into shards served by several miners, each holding one slice resident in VRAM, so the network as a whole serves models no single card can hold — a first experiment has measured per-token latency across miners on a small model</span></li>
+<li><span>☑</span><span> <!-- -->First Contact (H19 — DAA 189,350,000): nine models from 8 GB to 141 GB cards, a 64k context and answers up to 4,096 tokens on every tier, prices set in dollars and paid in KRX at the network rate, strikes counted per tier</span></li>
 
 </ul>
 <h3 id="phase-6-the-cross-chain-oracle">Phase 6 — The Cross-Chain Oracle</h3>
 <ul>
-<li><span>☐</span><span> <!-- -->Ethereum bridge: smart contract → AiRequest → Keryx → result → Ethereum callback</span></li>
+<li><span>☑</span><span> <!-- -->Keryx Gateway: an OpenAI-compatible API that lets agents and applications use Keryx models without running a node, paid in KRX or in USDC with x402</span></li>
 
-<li><span>☐</span><span> <!-- -->Solana bridge (same pattern)</span></li>
+<li><span>◐</span><span> <!-- -->Base and Solana bridges: smart contract → AiRequest → Keryx → result → callback. First version delivered on Solana <span class="tag">In progress</span></span></li>
 
-<li><span>☐</span><span> <!-- -->On-chain agent demo: autonomous Ethereum agent calling Keryx for decisions</span></li>
-
-<li><span>☐</span><span> <!-- -->Partnerships with AI agent projects and open-source model developers</span></li>
-
-<li><span>☐</span><span> <!-- -->Model query API: submit a request and read its answer programmatically, so agents and applications can use Keryx models without running a node</span></li>
+<li><span>◐</span><span> <!-- -->Partnerships with AI agent projects and open-source model developers <span class="tag">In progress</span></span></li>
 
 <li><span>☐</span><span> <!-- -->Wider market access: additional centralized and decentralized exchange listings</span></li>
 
 </ul>
 <p>Bridges ship last, once the inference layer is feature-complete: a cross-chain oracle is only useful when there is a rich, scalable inference network behind it to call.</p>
+
+<h3 id="phase-7-research">Phase 7 — R&amp;D: Model Split &amp; VRAM Pooling <em>(Research)</em></h3>
+<ul>
+<li><span>☐</span><span> <!-- -->Model split: a large model cut into slices served by several miners, each holding one slice in VRAM, so the network serves models no single card can hold; a first experiment has measured per-token latency across miners on a small model</span></li>
+
+<li><span>☐</span><span> <!-- -->VRAM pooling: the cards of one rig combined to hold a single model larger than any of them, for mining and for serving</span></li>
+
+</ul>
 
 <hr/>
 <h2 id="10-conclusion">10. Conclusion</h2>
@@ -801,7 +805,7 @@ void wave_mix(uint8_t bytes[32]) {
 </code></pre>
 <h2 id="appendix-c-ai-transaction-payload-binary-formats">Appendix C — AI Transaction Payload Binary Formats</h2>
 
-<h3 id="airequest-subnetwork-0x03">AiRequest (subnetwork 0x03)</h3>
+<h3 id="airequest-subnetwork-0x03-2">AiRequest (subnetwork 0x03)</h3>
 <pre><code>Offset  Size  Type    Field
 ------  ----  ------  -----
 0       32    bytes   model_id — CIDv0[2..34], digest of the weight file's IPFS DAG root
@@ -815,7 +819,7 @@ Max size: 65,536 bytes since H14 (4,096 bytes before)
 </code></pre>
 <p>The AiRequest transaction must include <code>output[1]</code> with value ≥ <code>inference_reward</code>: since H8, the keyless vault script <code>OP_RETURN "aivault"</code> (version 0); before H8, a CSV-locked P2PK script.</p>
 
-<h3 id="airesponse-subnetwork-0x04">AiResponse (subnetwork 0x04)</h3>
+<h3 id="airesponse-subnetwork-0x04-2">AiResponse (subnetwork 0x04)</h3>
 <pre><code>Offset  Size  Type    Field
 ------  ----  ------  -----
 0       32    bytes   request_hash — transaction id of the AiRequest (since H8)
@@ -856,13 +860,13 @@ Live size since H15: 179 + ext_len + 78. Earlier eras also accepted 78 (V1), 174
 <p><strong>Where inference runs.</strong> Inference runs on the workers' GPUs, not on pool infrastructure. This follows directly from PoM: every worker already proves byte-exact possession of its tier model on every share it submits, so the machines holding the weights are precisely the machines that should answer requests. A pool identity that is assigned a request through its proven tier is subject to the same service and audit rules as a solo miner. The pool's role is dispatch and on-chain settlement:</p>
 
 <ol>
-<li><span>▸</span><span>the pool opens the sealed prompt of a request assigned to its tier with its escrow key and dispatches it to a worker that serves the corresponding model;</span></li>
+<li><span>the pool opens the sealed prompt of a request assigned to its tier with its escrow key and dispatches it to a worker that serves the corresponding model;</span></li>
 
-<li><span>▸</span><span>the worker runs the inference and returns the result asynchronously;</span></li>
+<li><span>the worker runs the inference and returns the result asynchronously;</span></li>
 
-<li><span>▸</span><span>the pool seals the result to the requester and broadcasts it inline in the <code>AiResponse</code>;</span></li>
+<li><span>the pool seals the result to the requester and broadcasts it inline in the <code>AiResponse</code>;</span></li>
 
-<li><span>▸</span><span>the pool owns the escrow — it claims after maturity and credits the worker internally.</span></li>
+<li><span>the pool owns the escrow — it claims after maturity and credits the worker internally.</span></li>
 
 </ol>
 <p>Since H15 an <code>AiResponse</code> must also carry the trace commitment computed by the worker, and the pool must publish the <code>AiOpening</code> for the positions drawn for it, signed with its escrow key (§5.6). Since miner 0.6.0 the reference Stratum carries both: the worker returns the trace commitment with its result, and the pool hands it the drawn positions (<code>mining.ai_opening</code>) to obtain the opening it signs and publishes (<code>mining.ai_opening_result</code>).</p>

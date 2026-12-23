@@ -624,7 +624,7 @@ These protections, combined with a configurable inbound peer limit (\`--maxinpee
 - [x] Richlist, top miners on explorer
 - [x] Web wallet integration
 
-### Phase 2 — Economy (Completed)
+### Phase 2 — Economy (Completed — DAA 0, since genesis)
 - [x] 20% escrow routing (CSV-locked, auto-claim in miner)
 - [x] AiRequest / AiResponse transactions
 - [x] P2P attack mitigations (autoban)
@@ -632,7 +632,7 @@ These protections, combined with a configurable inbound peer limit (\`--maxinpee
 - [x] Transaction fee burn (100% of fees destroyed)
 - [x] Minimum transaction fee: 0.3 KRX
 
-### Phase 3 — Multi-Model Oracle (Deployed — DAA 15,550,000)
+### Phase 3 — Multi-Model Oracle (Completed — DAA 15,550,000)
 - [x] Multi-model support: TinyLlama-1.1B, DeepSeek-R1-8B, DeepSeek-R1-32B, LLaMA-3.3-70B
 - [x] Per-model \`inference_reward\` minimums enforced at consensus level
 - [x] \`priority_fee\` separate from \`inference_reward\` (burned vs miner-paid)
@@ -643,7 +643,7 @@ These protections, combined with a configurable inbound peer limit (\`--maxinpee
 - [x] IPFS for model weight distribution (miner downloads from Keryx IPFS gateway)
 - [x] CUDA inference support (candle-core, VRAM-aware multi-model placement)
 
-### Phase 4 — Proof-of-Model & Holder Economics (Deployed — DAA 37,780,000)
+### Phase 4 — Proof-of-Model & Holder Economics (Completed — DAA 37,780,000)
 - [x] PoM: KeryxHash matrix-multiply replaced by a data-dependent walk over the resident model weights (possession proof, one GPU = one tier)
 - [x] Byte-exact deterministic verification via per-tier weight Merkle root \`R_T\` (pool-safe, fork-proof)
 - [x] Zero-copy: PoM walk shares the inference weights resident in VRAM (no second copy)
@@ -656,7 +656,7 @@ These protections, combined with a configurable inbound peer limit (\`--maxinpee
 - [x] Matrix walk and 9B–48B lineup (H6 — DAA 76,316,623): integer matrix walk; Qwen3.5-9B, GLM-4-9B, Gemma-4-12B, Qwen3.6-27B, Kimi-Linear-48B, 8 GB tier-0 floor, tier-reward 60/70/80/90/100%; escrow delegation mandatory and bond timelock raised to 792,000 DAA
 - [x] Full re-walk and reward vault (H8 — DAA 79,210,000): verification re-executes the whole walk over 1 KiB weight tiles; inference rewards held in a keyless vault and minted to the winning responder
 
-### Phase 5 — Scaling & Sovereign Intelligence *(In progress)*
+### Phase 5 — Scaling & Sovereign Intelligence (Completed — DAA 189,350,000)
 - [x] Stateful models with persistent memory: earlier exchanges travel with each request, so a request can build on earlier answers
 - [x] Network access: live web results fetched for a request and handed to the model, so answers can use current data
 - [x] Encrypted inference (H14 — DAA 121,985,000): the prompt sealed to the miners of its tier and the answer sealed back to the requester — the chain keeps the metadata (model, fee, responders) and nothing else; Qwen3.8-27B becomes tier 3 and prices become fixed minimums per model
@@ -664,17 +664,19 @@ These protections, combined with a configurable inbound peer limit (\`--maxinpee
 - [x] One sanction ladder (H16 — DAA 147,000,000): missed and failed audits climb the same strike ladder as unserved assignments, a request strikes a miner at most once, and an untraced answer on an audited tier does not count as served
 - [x] Holder-ratio probation (H17 — DAA 153,085,000): the holder ratio of a new or returning address is measured against its projected production, so a balance sized to its first hours no longer reaches a high bracket
 - [x] Eight tiers, decision models and tier reserve (H18 — DAA 171,205,000): lineup from Kev-4B on 8 GB to DeepSeek-V4.1-Flash on 141 GB; tiers 0 and 1 answer typed decisions for agents; the tier shortfall of tiers 0 to 4 funds tiers 5 to 7 above 100% instead of being burned; every tier audited and held to a 32,768-token context
-- [ ] **The network is the model** *(research, resumes after H18)*: split a large model into shards served by several miners, each holding one slice resident in VRAM, so the network as a whole serves models no single card can hold — a first experiment has measured per-token latency across miners on a small model
+- [x] First Contact (H19 — DAA 189,350,000): nine models from 8 GB to 141 GB cards, a 64k context and answers up to 4,096 tokens on every tier, prices set in dollars and paid in KRX at the network rate, strikes counted per tier
 
 ### Phase 6 — The Cross-Chain Oracle
-- [ ] Ethereum bridge: smart contract → AiRequest → Keryx → result → Ethereum callback
-- [ ] Solana bridge (same pattern)
-- [ ] On-chain agent demo: autonomous Ethereum agent calling Keryx for decisions
-- [ ] Partnerships with AI agent projects and open-source model developers
-- [ ] Model query API: submit a request and read its answer programmatically, so agents and applications can use Keryx models without running a node
+- [x] Keryx Gateway: an OpenAI-compatible API that lets agents and applications use Keryx models without running a node, paid in KRX or in USDC with x402
+- [ ] Base and Solana bridges: smart contract → AiRequest → Keryx → result → callback. First version delivered on Solana (in progress)
+- [ ] Partnerships with AI agent projects and open-source model developers (in progress)
 - [ ] Wider market access: additional centralized and decentralized exchange listings
 
 Bridges ship last, once the inference layer is feature-complete: a cross-chain oracle is only useful when there is a rich, scalable inference network behind it to call.
+
+### Phase 7 — R&D: Model Split & VRAM Pooling *(Research)*
+- [ ] Model split: a large model cut into slices served by several miners, each holding one slice in VRAM, so the network serves models no single card can hold; a first experiment has measured per-token latency across miners on a small model
+- [ ] VRAM pooling: the cards of one rig combined to hold a single model larger than any of them, for mining and for serving
 
 ---
 
