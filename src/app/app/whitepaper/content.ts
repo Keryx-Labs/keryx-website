@@ -660,7 +660,7 @@ These protections, combined with a configurable inbound peer limit (\`--maxinpee
 - [x] Richlist, top miners on explorer
 - [x] Web wallet integration
 
-### Phase 2 — Economy (Completed — DAA 0, since genesis)
+### Phase 2 — Economy (Completed)
 - [x] 20% escrow routing (CSV-locked, auto-claim in miner)
 - [x] AiRequest / AiResponse transactions
 - [x] P2P attack mitigations (autoban)
