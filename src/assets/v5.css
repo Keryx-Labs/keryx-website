@@ -186,7 +186,7 @@
   cursor: help;
 }
 #strikes .warn {
-  color: #ff8c00;
+  color: #b8ffcb;
 }
 #strikes .bad {
   color: var(--mx-error);
@@ -289,7 +289,7 @@
 }
 #chart .second {
   fill: none;
-  stroke: #ff8c00;
+  stroke: #b8ffcb;
   stroke-width: 1.8;
   stroke-dasharray: 7 5;
 }
@@ -310,7 +310,7 @@
   vertical-align: 4px;
 }
 #legend .net:before {
-  border-top: 2px dashed #ff8c00;
+  border-top: 2px dashed #b8ffcb;
 }
 #milestones {
   display: flex;
