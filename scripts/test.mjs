@@ -37,21 +37,19 @@ async function open(browser, width, height) {
 
 async function checkPages(browser, size, width, height) {
   const page = await open(browser, width, height);
-  for (const id of [...Object.keys(pages), 'compare']) {
+  for (const id of Object.keys(pages)) {
     const path = id === 'home' ? '/' : '/' + id + '/';
     const response = await page.goto(url + path);
     assert.equal(response.status(), 200, path);
     await page.evaluate(() => document.fonts.ready);
-    if (id !== 'compare') {
-      assert.deepEqual(await page.locator('#nav a').allTextContents(), labels);
-      assert.equal(await page.locator('#nav [aria-current=page]').count(), 1);
-      assert.ok(await page.locator('header .brand img').evaluate((img) => img.naturalWidth > 0));
-      if (size === 'mobile' && id === 'home') {
-        await page.click('#menu');
-        await page.locator('#nav a').first().waitFor();
-        await page.keyboard.press('Escape');
-        await page.locator('#nav a').first().waitFor({ state: 'hidden' });
-      }
+    assert.deepEqual(await page.locator('#nav a').allTextContents(), labels);
+    assert.equal(await page.locator('#nav [aria-current=page]').count(), 1);
+    assert.ok(await page.locator('header .brand img').evaluate((img) => img.naturalWidth > 0));
+    if (size === 'mobile' && id === 'home') {
+      await page.click('#menu');
+      await page.locator('#nav a').first().waitFor();
+      await page.keyboard.press('Escape');
+      await page.locator('#nav a').first().waitFor({ state: 'hidden' });
     }
     const ready = {
       graph: '#cosmos[data-size="80"]',
@@ -83,25 +81,11 @@ async function checkPages(browser, size, width, height) {
       await page.click('#freeze');
     }
     if (id === 'stats') await page.selectOption('#country', { index: 1 });
-    if (id === 'infer') {
-      await page.selectOption('#model', '1.00');
-      await page.fill('#priority', '0.2');
-      assert.equal(await page.textContent('#total'), '1.50 KRX');
-      await page.goto(url + path + '?daa=189350000');
-      await page.selectOption('#model', '800');
-      await page.fill('#prompt', '2000');
-      await page.fill('#answer', '500');
-      assert.equal(await page.textContent('#total'), '0.1053 KRX · $0.000040');
-    }
     if (id === 'wallet') {
-      await page.locator('#wallet-app .kx-panel').waitFor();
+      await page.locator('#wallet-app .kx-panel').first().waitFor();
       assert.equal(await page.textContent('#wallet-app h1'), 'Keryx Wallet');
     }
-    if (id === 'infer') await page.locator('#chat-app .kx-panel').waitFor();
-    if (id === 'compare') {
-      await page.click('[data-view=mobile]');
-      assert.equal(await page.getAttribute('[data-view=mobile]', 'aria-pressed'), 'true');
-    }
+    if (id === 'infer') await page.locator('#chat-app .kx-panel').first().waitFor();
     console.log(size, id, 'OK');
   }
   await page.close();

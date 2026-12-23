@@ -1,23 +1,21 @@
 {
   "home": {
     "nav": "Home",
-    "title": "Verifiable AI on-chain",
-    "description": "Explore encrypted AI inference, Proof-of-Model mining and the Keryx BlockDAG.",
-    "scripts": ["sculpture"]
+    "title": "The inference layer for AI agents",
+    "description": "Open AI models for autonomous agents: pay per request, sealed prompts, answers audited on-chain.",
+    "scripts": ["optics", "exhibits"]
   },
   "explorer": {
     "nav": "Explorer",
     "title": "Network explorer",
     "description": "Search the Keryx BlockDAG or follow recent blocks and transactions.",
-    "scripts": ["optics", "records", "stream", "exhibits", "network"],
-    "original": true
+    "scripts": ["optics", "records", "stream", "exhibits", "network"]
   },
   "graph": {
     "nav": "DAG",
     "title": "BlockDAG inspector",
     "description": "Drag to pan, scroll to zoom and select a block to see its connections.",
-    "scripts": ["optics", "records", "stream", "dag"],
-    "original": true
+    "scripts": ["optics", "records", "stream", "dag2d", "dag"]
   },
   "wallet": {
     "nav": "Wallet",
@@ -28,29 +26,32 @@
   "infer": {
     "nav": "AI Inference",
     "title": "AI inference",
-    "description": "Ask a Keryx model in an encrypted chat and estimate request costs.",
+    "description": "Ask a Keryx model in an encrypted chat.",
     "scripts": ["optics", "exhibits", "chat-app"]
+  },
+  "gateway": {
+    "nav": "Gateway",
+    "title": "Gateway",
+    "description": "Open models for AI agents, paid per request in USDC or from a KRX deposit.",
+    "scripts": ["optics", "exhibits", "gateway-app"]
   },
   "stats": {
     "nav": "Stats",
     "title": "Network stats",
     "description": "Track the computing power behind Keryx.",
-    "scripts": ["optics", "records", "network", "coast", "sample", "globe", "stats"],
-    "original": true
+    "scripts": ["optics", "records", "labels", "network", "coast", "sample", "globe", "stats"]
   },
   "emission": {
     "nav": "Emission",
     "title": "KRX emission",
     "description": "Gross issuance before burns. The rate halves every 48 months, then settles at 0.00000001 KRX per block after the main phase.",
-    "scripts": ["optics", "records", "exhibits", "network"],
-    "original": true
+    "scripts": ["optics", "records", "exhibits", "network"]
   },
   "distribution": {
     "nav": "Distribution",
     "title": "KRX distribution",
     "description": "Explore balances by address, ranked by unspent outputs. Shares use the total mined supply.",
-    "scripts": ["optics", "records", "exhibits", "network"],
-    "original": true
+    "scripts": ["optics", "records", "exhibits", "labels", "network"]
   },
   "whitepaper": {
     "nav": "Whitepaper",
@@ -61,12 +62,11 @@
   "blocks": {
     "title": "Blocks",
     "description": "Browse recent blocks in the order reported by the network.",
-    "scripts": ["optics", "records", "stream", "exhibits", "network"],
-    "original": true
+    "scripts": ["optics", "records", "stream", "exhibits", "network"]
   },
   "detail": {
     "title": "Network record",
     "description": "Look up a block, transaction or address.",
-    "scripts": ["optics", "records", "exhibits", "network"]
+    "scripts": ["optics", "records", "exhibits", "labels", "network"]
   }
 }

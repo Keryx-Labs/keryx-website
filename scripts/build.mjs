@@ -20,36 +20,46 @@ function directory(page) {
   return page === 'home' ? '' : page + '/';
 }
 
+// Table of contents of a page, from its numbered headings.
+function contents(html) {
+  return [...html.matchAll(/<h([234]) id="([^"]+)">(.*?)<\/h\1>/gs)]
+    .map(
+      ([, level, id, title]) =>
+        `<a class="level${level}" href="#${id}">${title.replace(/<[^>]+>/g, '').trim()}</a>`,
+    )
+    .join('');
+}
+
 function renderPages() {
   const layout = read('layout.html');
   const pages = JSON.parse(read('pages.json'));
   const models = JSON.parse(read('models.json'));
+  const range = (key) => models[0][key].replace(' GB', '') + ' to ' + models.at(-1)[key];
+  // Cost in USD of 1,000 requests: a prompt token counts once, an answer token six times.
+  const cost = (usd, read, written) =>
+    '$' + ((usd * (read + 6 * written)) / 1e8).toFixed(3).replace(/0$/, '');
   const rows = models
     .map(
-      ({ name, task, memory, usd, reward, quant, flag }) =>
+      ({ name, decision, memory, usd, reward, quant, flag }) =>
         '<tr>' +
-        [name, task, memory, '$' + (usd / 1e5).toFixed(3), reward, quant, flag]
+        [
+          name + (decision ? ' (decision)' : ''),
+          memory,
+          '$' + (usd / 1e5).toFixed(3),
+          reward,
+          quant,
+          flag,
+        ]
           .map((value) => '<td>' + escape(value) + '</td>')
           .join('') +
         '</tr>',
     )
     .join('\n');
-  const options = models
-    .map(({ name, task, usd }) => {
-      if (!Number.isInteger(usd) || usd <= 0) throw new Error('Unexpected price for ' + name);
-      return `<option value="${usd}">${escape(name)} · ${escape(task)}</option>`;
-    })
-    .join('\n');
-  const optionsH18 = JSON.parse(read('models-h18.json'))
-    .map(({ name, task, fee }) => {
-      if (!/^\d+\.\d+$/.test(fee)) throw new Error('Unexpected fee for ' + name);
-      return `<option value="${fee}">${escape(name)} · ${escape(task)}</option>`;
-    })
-    .join('\n');
 
   for (const [page, meta] of Object.entries(pages)) {
     const base = page === 'home' ? './' : '../';
-    const active = ['blocks', 'detail'].includes(page) ? 'explorer' : page;
+    const source = read(`pages/${page}.html`);
+    const active = { blocks: 'explorer', detail: 'explorer' }[page] ?? page;
     const navigation = Object.entries(pages)
       .filter(([, route]) => route.nav)
       .map(
@@ -68,21 +78,25 @@ function renderPages() {
       home: page === 'home' ? '' : '../index.html',
       title: escape(meta.title),
       description: escape(meta.description),
-      original: meta.original
-        ? `<a data-original="${page}" href="https://keryx-labs.com/${page}">Original view</a>`
-        : '',
-      content: fill(read(`pages/${page}.html`), { models: rows, options, optionsH18 }),
+      content: fill(source, {
+        models: rows,
+        decisionCost: cost(models[0].usd, 1000, 0),
+        answerCost: cost(models.at(-1).usd, 1000, 500),
+        vramRange: range('memory'),
+        rewardRange: range('reward'),
+        contents: contents(source),
+      }),
     });
     const output = 'dist/' + directory(page);
     mkdirSync(output, { recursive: true });
     writeFileSync(output + 'index.html', html);
   }
-  console.log(`Built ${Object.keys(pages).length} pages and /compare/ in dist/`);
+  console.log(`Built ${Object.keys(pages).length} pages in dist/`);
 }
 
 export function build() {
   rmSync('dist', { recursive: true, force: true });
-  for (const file of ['assets', 'compare', '.htaccess', 'robots.txt']) {
+  for (const file of ['assets', '.htaccess', 'robots.txt']) {
     cpSync('src/' + file, 'dist/' + file, { recursive: true });
   }
   buildSync({
@@ -95,7 +109,12 @@ export function build() {
     outfile: 'dist/assets/optics.js',
   });
   buildSync({
-    entryPoints: { 'wallet-app': 'src/app/wallet.tsx', 'chat-app': 'src/app/chat.tsx' },
+    entryPoints: {
+      'wallet-app': 'src/app/wallet.tsx',
+      'chat-app': 'src/app/chat.tsx',
+      'gateway-app': 'src/app/gateway.tsx',
+      'transaction-app': 'src/app/transaction.tsx',
+    },
     bundle: true,
     jsx: 'automatic',
     alias: { '@': './src/app' },
@@ -103,6 +122,8 @@ export function build() {
       'process.env.NODE_ENV': '"production"',
       'process.env.NEXT_PUBLIC_API_URL': 'window.KERYX_ORIGIN',
       'process.env.NEXT_PUBLIC_NETWORK': '""',
+      'process.env.NEXT_PUBLIC_AGENT_SERVICE_URL': 'window.KERYX_AGENT_SERVICE',
+      'process.env.NEXT_PUBLIC_X402_GATEWAY_URL': 'window.KERYX_X402_GATEWAY',
     },
     format: 'iife',
     target: 'es2020',

@@ -1,6 +1,6 @@
 # Keryx Website · V6
 
-Editable frontend for the Keryx Labs redesign. The static build includes the 3D BlockDAG, network globe, live Explorer, inference estimator and design comparison. The browser connects to the Keryx API. Wallet operations and inference requests stay in the official app.
+Editable frontend for the Keryx Labs redesign. The static build includes the 3D BlockDAG, network globe, live Explorer, wallet, encrypted chat and design comparison. The browser connects to the Keryx API. Wallet operations and inference requests stay in the official app.
 
 ![Keryx homepage showing the interactive WebGL sculpture and live metrics](docs/screenshots/desktop-home.jpg)
 
@@ -17,33 +17,32 @@ npm run dev
 
 Open [localhost](http://127.0.0.1:4173/). Saving a file in `src/` rebuilds the preview. Reload the browser to see the changes. Set `PORT` to choose another port.
 
-| Command | Result |
-| --- | --- |
-| `npm run build` | Recreates the static site in `dist/`. |
-| `npm test` | Builds the site, tests all 12 routes in Chrome and saves screenshots to `artifacts/previews/`. |
-| `npm run package` | Builds and verifies `artifacts/Keryx-V6-Hostinger.zip`. |
-| `npm run format` | Formats source files with Prettier. |
+| Command           | Result                                                                                         |
+| ----------------- | ---------------------------------------------------------------------------------------------- |
+| `npm run build`   | Recreates the static site in `dist/`.                                                          |
+| `npm test`        | Builds the site, tests all 12 routes in Chrome and saves screenshots to `artifacts/previews/`. |
+| `npm run package` | Builds and verifies `artifacts/Keryx-V6-Hostinger.zip`.                                        |
+| `npm run format`  | Formats source files with Prettier.                                                            |
 
 Tests use Google Chrome. Set `CHROME_PATH` to a local Chrome or Chromium executable if needed. The test suite blocks external requests, tests dated fallback data, simulates a live block, and checks both Canvas and WebGL 2 rendering. Test live connectivity separately on staging.
 
 ## Where to edit
 
-| Change | Source |
-| --- | --- |
-| Header, logo, review banner, footer and stylesheet order | [src/layout.html](src/layout.html) |
-| Route metadata, navigation order and page scripts | [src/pages.json](src/pages.json) |
-| Page content | [src/pages/](src/pages) · one HTML fragment per route |
-| Palette, type and V6 overrides | [brand.css](src/assets/brand.css), loaded after the base and earlier component styles |
-| Model names and prices on Home and AI Inference | [src/models.json](src/models.json) |
-| Home animation | [sculpture.js](src/assets/sculpture.js) |
-| Three.js objects, shaders and DAG blocks | [src/optics.js](src/optics.js), bundled by esbuild |
-| Block selection, camera, feed and Explorer | [dag.js](src/assets/dag.js), [stream.js](src/assets/stream.js), [network.js](src/assets/network.js) |
-| Globe, network charts and filters | [globe.js](src/assets/globe.js), [stats.js](src/assets/stats.js) |
-| Official application origin | [settings.js](src/assets/settings.js) |
-| Before and after comparison | [src/compare/](src/compare) · screenshots are fixed review references |
-| Build, preview server, browser checks and ZIP creation | [scripts/](scripts) |
+| Change                                                   | Source                                                                                              |
+| -------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| Header, logo, review banner, footer and stylesheet order | [src/layout.html](src/layout.html)                                                                  |
+| Route metadata, navigation order and page scripts        | [src/pages.json](src/pages.json)                                                                    |
+| Page content                                             | [src/pages/](src/pages) · one HTML fragment per route                                               |
+| Palette, type and V6 overrides                           | [brand.css](src/assets/brand.css), loaded after the base and earlier component styles               |
+| Model names and prices on Home                           | [src/models.json](src/models.json)                                                                  |
+| Home, gateway and page illustrations                     | [optics.js](src/optics.js)                                                                          |
+| Three.js objects, shaders and DAG blocks                 | [src/optics.js](src/optics.js), bundled by esbuild                                                  |
+| Block selection, camera, feed and Explorer               | [dag.js](src/assets/dag.js), [stream.js](src/assets/stream.js), [network.js](src/assets/network.js) |
+| Globe, network charts and filters                        | [globe.js](src/assets/globe.js), [stats.js](src/assets/stats.js)                                    |
+| Official application origin                              | [settings.js](src/assets/settings.js)                                                               |
+| Build, preview server, browser checks and ZIP creation   | [scripts/](scripts)                                                                                 |
 
-The main navigation covers Home, Explorer, DAG, Wallet, AI Inference, Stats, Emission, Distribution and Whitepaper. The additional routes are `/blocks/`, `/detail/` and `/compare/`. To add a page, create a fragment in `src/pages/` and a matching key in `src/pages.json`. Set `nav` for a top-level link. Generated files in `dist/` are replaced on every build.
+The main navigation covers Home, Explorer, DAG, Wallet, AI Inference, Gateway, Stats, Emission, Distribution and Whitepaper. The additional routes are `/blocks/` and `/detail/`. To add a page, create a fragment in `src/pages/` and a matching key in `src/pages.json`. Set `nav` for a top-level link. Generated files in `dist/` are replaced on every build.
 
 ## Review a change
 
