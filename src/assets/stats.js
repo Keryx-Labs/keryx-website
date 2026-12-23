@@ -92,13 +92,14 @@
       });
   };
   // Chart periods used by the public Stats page. Transition gaps follow its timeline.
+  // The last entry is the API period with a series of its own, finer than the all-time one.
   const eras = [
     ['kHeavyHash', 0, Date.UTC(2026, 5, 27) - 1],
     ['PoM v1', Date.UTC(2026, 5, 27), Date.UTC(2026, 6, 23, 5, 30)],
-    ['PoM v2', Date.UTC(2026, 6, 25), Date.UTC(2026, 7, 15, 15, 27)],
-    ['PoM v3', Date.UTC(2026, 7, 15, 21, 43), Date.UTC(2026, 7, 20)],
+    ['PoM v2', Date.UTC(2026, 6, 25), Date.UTC(2026, 7, 15, 15, 27), 'era-v3'],
+    ['PoM v3', Date.UTC(2026, 7, 15, 21, 43), Date.UTC(2026, 7, 20), 'era-v4'],
     ['PoM v4', Date.UTC(2026, 7, 21), Date.UTC(2026, 9, 30, 14, 34, 8) - 1],
-    ['PoM v5', Date.UTC(2026, 9, 30, 15, 45), Infinity],
+    ['PoM v5', Date.UTC(2026, 9, 30, 15, 45), Infinity, 'era-v6'],
   ];
   let era = 5;
   function history(h) {
@@ -548,8 +549,7 @@
     if (before)
       $('#era').onchange = (e) => {
         era = Number(e.target.value);
-        render('hash');
-        $('#era').focus({ preventScroll: true });
+        fetchPart('hash').then(() => $('#era')?.focus({ preventScroll: true }));
       };
     el.querySelectorAll('.scroll').forEach((e, i) => (e.scrollLeft = left[i] || 0));
     if (k === 'hash') {
@@ -605,7 +605,9 @@
     const value = selection[k];
     const url =
       urls[k] +
-      (value && k !== 'chain' ? '?period=' + (value === 'History' ? 'all' : value.toLowerCase()) : '');
+      (value && k !== 'chain'
+        ? '?period=' + (value === 'History' ? eras[era][3] || 'all' : value.toLowerCase())
+        : '');
     const section = $('#' + k + ' .content');
     if (section) section.setAttribute('aria-busy', 'true');
     try {

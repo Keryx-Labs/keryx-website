@@ -6,13 +6,19 @@ const page = document.body.dataset.page,
 // Height at which First Contact activates: new lineup, dollar prices.
 const FIRST_CONTACT_DAA = 189350000;
 const fmt = (n, d = 0) => Number(n).toLocaleString('en-US', { maximumFractionDigits: d });
-const api = async (path) => {
+const api = async (path, wait = 8500) => {
   const result = await fetch(app + '/api/v1/' + path, {
     cache: 'no-store',
-    signal: AbortSignal.timeout(8500),
+    signal: AbortSignal.timeout(wait),
     credentials: 'omit',
   });
-  if (!result.ok) throw Error('HTTP ' + result.status);
+  if (!result.ok) {
+    const body = await result.json().catch(() => ({}));
+    throw Object.assign(Error('HTTP ' + result.status), {
+      status: result.status,
+      reason: body.message || body.error,
+    });
+  }
   return result.json();
 };
 const menu = $('#menu');

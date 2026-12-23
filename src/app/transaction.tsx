@@ -298,7 +298,7 @@ function RequestPanel({ tx }: { tx: Transaction }) {
         <Model id={request.modelId} />
       </Row>
       <Row label="Token cap">{count(request.maxTokens)}</Row>
-      <Row label="Reward">{sompiToKrx(request.rewardSompi)} KRX, locked for the first credited answer</Row>
+      <Row label="Reward">{sompiToKrx(request.rewardSompi)} KRX, drawn among the answers that pass their audit</Row>
       <Row label="Priority fee">{sompiToKrx(request.feeSompi)} KRX, burned</Row>
       {request.recipients && (
         <Row label="Sealed to">
@@ -445,7 +445,7 @@ function AnswerPanel({ tx }: { tx: Transaction }) {
             <Model id={request.modelId} />
           </Row>
           <Row label="Token cap">{count(request.maxTokens)}</Row>
-          <Row label="Reward">{sompiToKrx(request.rewardSompi)} KRX, to the first credited answer</Row>
+          <Row label="Reward">{sompiToKrx(request.rewardSompi)} KRX, drawn among the answers that pass their audit</Row>
         </>
       )}
       {requestTx?.block && tx.block && (

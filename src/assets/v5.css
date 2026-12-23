@@ -1258,3 +1258,34 @@ html:not(.still) .stats #chart svg {
 .record details > div {
   margin-top: 8px;
 }
+/* Address record. */
+.addressParts section {
+  margin: 36px 0 0;
+  padding: 0;
+  border: 0;
+}
+.addressParts :is(.highlights, table) {
+  margin: 16px 0;
+}
+.addressParts p {
+  margin: 12px 0;
+}
+.addressParts summary {
+  cursor: pointer;
+}
+#history {
+  transition: opacity 0.15s;
+}
+#history.loading {
+  opacity: 0.5;
+}
+.historyPages {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  margin-top: 18px;
+}
+.historyPages[hidden] {
+  display: none;
+}

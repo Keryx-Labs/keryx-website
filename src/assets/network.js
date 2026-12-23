@@ -53,15 +53,40 @@ const full = (key, val) =>
   '<a href="' + route(key, val) + '">' + safe(val) + '</a>' + (key === 'address' ? nameTag(val) : '');
 const krx = (sompi) => fmt(sompi / 1e8, 8);
 const dateTime = (t) => new Date(t).toLocaleString('en-GB', { timeZone: 'UTC', hour12: false });
+// Age of a row, kept current by the ticker below.
+const age = (ms) => {
+  const s = Math.max(0, Math.floor((Date.now() - ms) / 1000));
+  return s < 60
+    ? s + 's ago'
+    : s < 3600
+      ? Math.floor(s / 60) + 'm ago'
+      : s < 86400
+        ? Math.floor(s / 3600) + 'h ago'
+        : Math.floor(s / 86400) + 'd ago';
+};
+const ageCell = (ms) =>
+  '<time data-at="' + Number(ms) + '" title="' + dateTime(ms) + ' UTC">' + age(ms) + '</time>';
+setInterval(() => {
+  if (!document.hidden) $$('time[data-at]').forEach((e) => (e.textContent = age(Number(e.dataset.at))));
+}, 1000);
+const aiTag = '<span class="tag">AI</span>';
+const blockType = (b) =>
+  '<span data-hash="' +
+  safe(b.hash) +
+  '">' +
+  (b.is_chain_block ? 'Chain' : 'DAG') +
+  '</span>' +
+  (b.opoi_tag ? ' ' + aiTag : '');
 const blocksTable = (rows) =>
   table(
-    ['DAA score', 'Block hash', 'Transactions', 'Type', 'Time (UTC)'],
+    ['DAA score', 'Block hash', 'Transactions', 'Type', 'Time (UTC)', 'Age'],
     rows.map((b) => [
       fmt(b.daa_score),
       ref('block', b.hash),
       fmt(b.tx_count),
-      b.is_chain_block ? 'Chain' : 'DAG',
+      blockType(b),
       dateTime(b.timestamp_ms),
+      ageCell(b.timestamp_ms),
     ]),
   );
 // What a transaction is. An AI answer and a part of a long prompt spend nothing, as a coinbase,
@@ -83,7 +108,10 @@ const txNames = {
   answer: 'AI answer',
   part: 'AI request part',
 };
-const txType = (t) => txNames[txKind(t)];
+const txType = (t) =>
+  (['request', 'answer', 'part'].includes(txKind(t)) ? aiTag + ' ' : '') +
+  txNames[txKind(t)].replace('AI r', 'R').replace('AI a', 'A') +
+  (t.spends_escrow && !t.is_coinbase ? ' <span class="tag">Escrow</span>' : '');
 const txTable = (rows) =>
   table(
     ['Transaction ID', 'Block', 'Type', 'Amount (KRX)'],
@@ -227,7 +255,7 @@ async function load() {
         page === 'explorer' ? 'Some data is from the snapshot of ' + snapshot.date + '.' : fallback;
   } catch (e) {
     if (request !== seq) return;
-    if (page === 'detail') return recordError();
+    if (page === 'detail') return recordError(e);
     if (index !== displayedIndex && page !== 'emission') {
       index = displayedIndex;
       pager(Infinity);
@@ -444,7 +472,7 @@ function emission(info) {
         fmt(info.block_reward_krx, 4) + ' KRX',
         fmt(info.block_reward_krx * 10, 2) + ' KRX per second',
       ) +
-      tile('Halving', 'every 4 years', 'lowered a little every month') +
+      tile('Halving', 'every 4 years', fmt((100 * years[3].total) / total) + '% mined by year 4') +
       '</div>',
   );
   const tokens = active('.panel') === 'Total mined',
@@ -468,7 +496,7 @@ function emission(info) {
   );
   write(
     '#milestones',
-    [1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 30, 50]
+    [1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 30, 50, 75, 100, years.length]
       .map((y) => {
         const share = (100 * years[y - 1].total) / total;
         return `<div title="Year ${y}: ${billion(years[y - 1].total)} KRX mined, ${billion(years[y - 1].total * kept)} net of burns"><b>${fmt(share)}%</b><i style="height:${share}%"><u style="height:${100 * kept}%"></u></i><span>Y${y}</span></div>`;
@@ -560,8 +588,16 @@ function emission(info) {
     if (!allPeriods) more.scrollIntoView({ block: 'center' });
   };
 }
-function recordError() {
-  write('#details', '<p>Record not found or network unavailable.</p>');
+function recordError(error) {
+  const refused = error?.status >= 400 && error.status < 500 && error.status !== 429;
+  write(
+    '#details',
+    '<p>' +
+      (refused ? safe(error.reason || 'Record not found.') : 'The network could not be reached.') +
+      '</p>' +
+      (refused ? '' : '<button class="btn" id="again">Try again</button>'),
+  );
+  if (!refused) $('#again').onclick = () => detail().catch(recordError);
 }
 async function detail() {
   const q = new URLSearchParams(location.search);
@@ -577,6 +613,7 @@ async function detail() {
       key = 'tx';
     }
   }
+  if (key === 'address') return addressRecord(id);
   const body = {};
   let extra = '',
     record = null;
@@ -588,6 +625,7 @@ async function detail() {
       'DAA score': fmt(b.daa_score),
       Type: b.is_chain_block ? 'Chain' : 'DAG',
       'Blue score': fmt(b.blue_score),
+      Bits: '0x' + b.bits.toString(16),
       Difficulty: fmt(b.difficulty, 3),
       Parents: b.parents.map((v) => ref('block', v)).join(' · '),
       Children: b.children.map((v) => ref('block', v)).join(' · '),
@@ -595,21 +633,6 @@ async function detail() {
     });
     const tx = await api('blocks/' + id + '/txs').catch(() => null);
     if (tx) extra = txTable(tx);
-  } else if (key === 'address') {
-    const a = await api('addresses/' + encodeURIComponent(id) + '?limit=20&offset=0');
-    Object.assign(body, {
-      Address: safe(id) + nameTag(id),
-      'Total received': krx(a.total_received_sompi) + ' KRX',
-      Transactions: a.total_tx_count == null ? 'computing…' : fmt(a.total_tx_count),
-    });
-    extra = table(
-      ['Recent transactions', 'Block', 'Change (KRX)'],
-      a.transactions.map((t) => [
-        ref('tx', t.tx_id),
-        ref('block', t.block_hash),
-        (t.amount_sompi < 0 ? '−' : '+') + krx(Math.abs(t.amount_sompi)),
-      ]),
-    );
   } else {
     record = await api('transactions/' + id);
     const t = record,
@@ -686,14 +709,7 @@ async function detail() {
           '</pre></details>'
         : '');
   }
-  write(
-    '#details',
-    '<h3>' +
-      { address: 'Address', tx: 'Transaction', block: 'Block' }[key] +
-      '</h3>' +
-      lines(body) +
-      extra,
-  );
+  write('#details', '<h3>' + { tx: 'Transaction', block: 'Block' }[key] + '</h3>' + lines(body) + extra);
   if ($('#tx-app')) {
     window.keryxTx = { tx: record, kind: txKind(record) };
     const script = document.createElement('script');
@@ -729,7 +745,7 @@ function formatFeed() {
 }
 function feedTable(rows, blocks) {
   const cols = blocks
-    ? ['DAA score', 'Block hash', 'Txs', 'Type', 'Time (UTC)']
+    ? ['DAA score', 'Block hash', 'Txs', 'Type', 'Age']
     : ['Transaction ID', 'Amount (KRX)', 'Type', 'Block'];
   const short = (kind, id) =>
     '<a href="' +
@@ -749,8 +765,8 @@ function feedTable(rows, blocks) {
             fmt(b.daa_score),
             short('block', b.hash),
             fmt(b.tx_count),
-            b.is_chain_block ? 'Chain' : 'DAG',
-            new Date(b.timestamp_ms).toISOString().slice(11, 19),
+            blockType(b),
+            ageCell(b.timestamp_ms),
           ]
         : [short('tx', b.tx_id), krx(b.total_out_sompi), txType(b), short('block', b.block_hash)],
     ),
@@ -776,7 +792,12 @@ function enterRow(id) {
   const tr = holder.querySelector('tbody tr');
   tr.classList.add('enter');
   setTimeout(() => tr.classList.remove('enter'), 1000);
-  body.prepend(tr);
+  // Blocks arrive out of order: each one takes its place by DAA score.
+  const after =
+    row.daa_score === undefined
+      ? body.firstElementChild
+      : [...body.rows].find((r) => Number(r.cells[0].textContent.replaceAll(',', '')) <= row.daa_score);
+  body.insertBefore(tr, after || null);
   while (body.rows.length > 20) body.lastElementChild.remove();
   flow.timer = setTimeout(enterRow, flow.queue.length > 3 ? 80 : 250, id);
 }
@@ -849,6 +870,21 @@ function accept(blocks, txs, live) {
   formatFeed();
   if (paused) paintList();
   else if (!listTimer) listTimer = setTimeout(paintList, 180);
+}
+// The stream sends a block once, before the network settles whether it joins the chain.
+let settling = false;
+async function settleTypes() {
+  if (settling || paused || index || document.hidden || !liveChannel.fresh()) return;
+  settling = true;
+  const rows = await api('blocks?limit=60').catch(() => []);
+  settling = false;
+  if (!Array.isArray(rows)) return;
+  const chain = new Map(rows.map((b) => [b.hash, b.is_chain_block]));
+  for (const b of [...recent, ...(flows['#blocks']?.queue || [])])
+    if (chain.has(b.hash)) b.is_chain_block = chain.get(b.hash);
+  $$('#blocks [data-hash]').forEach((e) => {
+    if (chain.has(e.dataset.hash)) e.textContent = chain.get(e.dataset.hash) ? 'Chain' : 'DAG';
+  });
 }
 async function refreshRows(request) {
   waiting = request;
@@ -1005,6 +1041,11 @@ if (hasStream) {
     if (latest) formatFeed();
     if (!waiting && (!liveChannel.fresh() || Date.now() - latest > 2500)) load();
   }, 2000);
+  setInterval(settleTypes, 2000);
   if (page === 'explorer') setInterval(figures, 10000);
 }
 if (page !== 'stats') load();
+if (page === 'distribution')
+  setInterval(() => {
+    if (!document.hidden) load();
+  }, 300000);

@@ -270,7 +270,7 @@ function DepositIntro() {
         rows={[
           ["Withdraw", "any time, with your wallet alone"],
           ["The service can spend it on", "inference requests only"],
-          ["Most per request", `${sompiToKrx(CAP_SOMPI)} KRX`],
+          ["Price of a request", "set in dollars, by model and by tokens"],
           ["Daily limit", "set by you"],
         ]}
       />

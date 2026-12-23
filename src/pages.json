@@ -61,12 +61,12 @@
   },
   "blocks": {
     "title": "Blocks",
-    "description": "Browse recent blocks in the order reported by the network.",
+    "description": "Browse recent blocks, newest first.",
     "scripts": ["optics", "records", "stream", "exhibits", "network"]
   },
   "detail": {
     "title": "Network record",
     "description": "Look up a block, transaction or address.",
-    "scripts": ["optics", "records", "exhibits", "labels", "network"]
+    "scripts": ["optics", "records", "exhibits", "labels", "address", "network"]
   }
 }
