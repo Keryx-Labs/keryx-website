@@ -30,7 +30,7 @@ const highlights = (id, data) =>
         .join('') +
       '</div>',
   );
-const route = (key, val) => '../detail/index.html?' + key + '=' + encodeURIComponent(val);
+const route = (key, val) => '../detail/?' + key + '=' + encodeURIComponent(val);
 // Badge naming a known address, on the pages that load the names.
 const nameTag = (address) => {
   const name = typeof addressLabel === 'function' && addressLabel(address);

@@ -819,7 +819,7 @@ function Chat() {
                       {m.answersOpened && m.answersOpened > 1 ? ` · ${m.answersAgreeing} / ${m.answersOpened} miners agree` : ""}
                       {m.contextUsed > 0 ? ` · ${m.contextUsed} earlier exchange${m.contextUsed > 1 ? "s" : ""} as context` : ""}
                       {" · "}
-                      <a href={`../detail/index.html?tx=${m.id}`} className="hover:underline">request {m.id.slice(0, 10)}…</a>
+                      <a href={`../detail/?tx=${m.id}`} className="hover:underline">request {m.id.slice(0, 10)}…</a>
                     </div>
                     {m.sources && m.sources.length > 0 && (
                       <ol className="text-[11px] flex flex-col gap-0.5" style={{ color: "var(--mx-dim)" }}>
@@ -873,7 +873,7 @@ function Chat() {
                 {m.status === "failed" && (
                   <div className="text-xs" style={{ color: "var(--mx-error)" }}>
                     {m.error ?? "No answer."}{" "}
-                    <a href={`../detail/index.html?tx=${m.id}`} className="underline">request {m.id.slice(0, 10)}…</a>
+                    <a href={`../detail/?tx=${m.id}`} className="underline">request {m.id.slice(0, 10)}…</a>
                   </div>
                 )}
               </div>

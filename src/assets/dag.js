@@ -20,7 +20,7 @@
     Number.isFinite(b.timestamp_ms) &&
     Array.isArray(b.parents) &&
     b.parents.every(hash);
-  const route = (h) => '../detail/index.html?block=' + encodeURIComponent(h);
+  const route = (h) => '../detail/?block=' + encodeURIComponent(h);
   const abbr = (h) => h.slice(0, 8) + '…' + h.slice(-6);
   const clock = (t) => new Date(t).toISOString().slice(11, 19) + ' UTC';
 

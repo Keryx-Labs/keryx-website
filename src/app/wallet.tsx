@@ -480,7 +480,7 @@ function Dashboard() {
                 {sendMsg}
                 {lastTxId && (
                   <div>
-                    Transaction: <a href={`../detail/index.html?tx=${lastTxId}`}>{lastTxId}</a>
+                    Transaction: <a href={`../detail/?tx=${lastTxId}`}>{lastTxId}</a>
                   </div>
                 )}
               </div>
@@ -684,7 +684,7 @@ function TxHistory({ address }: { address: string }) {
           const neg = s.startsWith("-");
           return (
             <div key={t.tx_id}>
-              <a href={`../detail/index.html?tx=${t.tx_id}`}>{shortAddr(t.tx_id)}</a>
+              <a href={`../detail/?tx=${t.tx_id}`}>{shortAddr(t.tx_id)}</a>
               <span className={neg ? v6.out : v6.in}>{neg ? "−" : "+"}{neg ? s.slice(1) : s} KRX</span>
             </div>
           );

@@ -64,7 +64,7 @@ function renderPages() {
       .filter(([, route]) => route.nav)
       .map(
         ([id, route]) =>
-          `<a href="${base}${directory(id)}index.html"${active === id ? ' aria-current="page"' : ''}>${escape(route.nav)}</a>`,
+          `<a href="${base}${directory(id)}"${active === id ? ' aria-current="page"' : ''}>${escape(route.nav)}</a>`,
       )
       .join('\n');
     const scripts = ['settings', 'snapshot', 'main', 'motion', ...meta.scripts]
@@ -75,7 +75,7 @@ function renderPages() {
       base,
       navigation,
       scripts,
-      home: page === 'home' ? '' : '../index.html',
+      home: page === 'home' ? '' : '../',
       title: escape(meta.title),
       description: escape(meta.description),
       content: fill(source, {
