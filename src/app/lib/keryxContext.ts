@@ -31,7 +31,7 @@ const STOPWORDS = new Set(
 const CORE_FACTS =
   "- The coin is called Keryx; its ticker is spelled K-R-X. On the public testnet the coin has no value.\n" +
   "- Keryx is a proof-of-work BlockDAG forked from Kaspa (GHOSTDAG), about 10 blocks per second, with no premine and no token sale; 5% of each block subsidy goes to the protocol R&D treasury.\n" +
-  "- Mining and AI inference are one job: every mining GPU keeps a language model resident in VRAM and proves it on every block (Proof-of-Model); ASICs cannot mine it.\n" +
+  "- Mining and AI inference are two jobs of the same GPU: mining (Proof-of-Model) is a walk over the weights of a language model kept resident in VRAM, which proves the GPU holds the model, not that it ran it; answering requests is separate work, paid by the requester, and a miner that ignores the requests assigned to it is struck, then suspended. ASICs cannot mine it.\n" +
   "- Users send an AI request as an on-chain transaction paid in Keryx coins; the inference reward is drawn among the assigned miners who answered and passed the audit; all fees are burned.\n" +
   "- Verifiable inference: every answer commits to its computation and is audited on-chain at random points against the model's weights; a miner that skips or fails an audit is struck, on the same ladder as a missed request.\n" +
   "- Encrypted inference: the prompt is encrypted end to end to the miners of the tier, and the answer is encrypted back to the requester; the chain only carries ciphertext.\n" +
