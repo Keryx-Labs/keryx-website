@@ -219,7 +219,7 @@ function liveLines(f: LiveFacts): string[] {
     lines.push(
       `Supply: ${Math.round(i.circulating_supply_krx ?? i.total_supply_krx).toLocaleString("en-US")} coins in circulation after burns ` +
         `(${Math.round(i.total_supply_krx).toLocaleString("en-US")} mined), ` +
-        `${Math.round(i.burned_krx).toLocaleString("en-US")} coins burned so far, max supply ${Math.round(i.max_supply_krx).toLocaleString("en-US")} coins ` +
+        `${Math.round(i.burned_krx).toLocaleString("en-US")} coins burned so far, max supply about ${Math.round(i.max_supply_krx).toLocaleString("en-US")} coins projected net of burns, 9,905,000,000 gross ` +
         `(${i.mined_pct.toFixed(2)} % emitted). ${Math.round(i.total_escrow_krx).toLocaleString("en-US")} coins locked in miner escrow. ` +
         `${i.total_real_inferences.toLocaleString("en-US")} inferences served on-chain.`
     );

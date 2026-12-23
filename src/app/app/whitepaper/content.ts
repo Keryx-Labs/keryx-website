@@ -451,7 +451,7 @@ reward_per_block(month m)  = ceil(reward_per_second / 10)  [sompi]
 
 Years are counted from genesis (May 10, 2026) in DAA score at 10 blocks per second, so they only roughly follow the calendar; the block reward shown is the one at the start of the year.
 
-**Maximum supply:** ~9,905,000,000 KRX (~9.9 billion)
+**Maximum supply:** ~9,905,000,000 KRX (~9.9 billion) of gross emission, before burns. Burned KRX never come back, so the supply that can really exist is lower: the explorer and the emission page show it as a projection, assuming the share burned so far stays the same for the whole emission (about 6.9 billion in December 2026).
 
 **Tail emission:** After the main emission phase concludes (~2155), a permanent tail of 10 sompi/second (1 sompi per block, 0.0000001 KRX/s) maintains miner incentive indefinitely.
 
@@ -731,7 +731,7 @@ Keryx is not a smart contract platform with an AI plugin. The inference is the c
 | Constant | Value |
 |---|---|
 | 1 KRX | 100,000,000 sompi |
-| Max supply | ~9,905,000,000 KRX |
+| Max supply (gross, before burns) | ~9,905,000,000 KRX |
 | Genesis block reward | 5.4 KRX |
 | Halving period | 48 months (smooth monthly decay) |
 | Tail emission | 10 sompi/second |

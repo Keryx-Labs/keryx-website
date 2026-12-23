@@ -469,8 +469,8 @@ function emission(info) {
   write(
     '#highlights',
     '<div class="tiles">' +
-      tile('Max supply', '~' + billion(total * kept) + ' KRX', 'projected net of burns') +
-      tile('Total emission', billion(total) + ' KRX', 'gross, over ' + years.length + ' years') +
+      tile('Max after burns', '~' + billion(total * kept) + ' KRX', 'if burns keep their pace') +
+      tile('Max supply', billion(total) + ' KRX', 'gross, over ' + years.length + ' years') +
       tile(
         'Burned so far',
         fmt(100 * burnShare, 1) + '%',
@@ -997,7 +997,7 @@ async function figures() {
         ['Total mined', fmt(i.total_supply_krx) + ' KRX', 1],
         ['Burned', fmt(i.burned_krx) + ' KRX'],
         ['Circulating', fmt(i.circulating_supply_krx) + ' KRX'],
-        ['Max (approx)', fmt(i.max_supply_krx) + ' KRX'],
+        ['Max after burns (est.)', fmt(i.max_supply_krx) + ' KRX'],
         ['Mined', fmt(i.mined_pct, 2) + ' %'],
       ]) +
       card('Network', '<path d="m12 2 10 5-10 5L2 7zM2 12l10 5 10-5M2 17l10 5 10-5" />', [

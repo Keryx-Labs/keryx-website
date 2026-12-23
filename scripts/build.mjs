@@ -16,6 +16,7 @@ function fill(template, values) {
   });
 }
 
+const site = 'https://keryx-labs.com/';
 function directory(page) {
   return page === 'home' ? '' : page + '/';
 }
@@ -77,6 +78,12 @@ function renderPages() {
       scripts,
       home: page === 'home' ? '' : '../',
       title: escape(meta.title),
+      shareTitle: escape(page === 'home' ? 'Keryx: ' + meta.title : meta.title + ' · Keryx Labs'),
+      // A record has one address per hash, so its page names no canonical one.
+      canonical:
+        page === 'detail'
+          ? ''
+          : `<link rel="canonical" href="${site}${directory(page)}" />\n    <meta property="og:url" content="${site}${directory(page)}" />`,
       description: escape(meta.description),
       content: fill(source, {
         models: rows,

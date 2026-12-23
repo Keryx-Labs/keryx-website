@@ -376,12 +376,13 @@ export default function WalletUnlock({ page = false }: { page?: boolean }) {
   );
 }
 
-function Screens() {  const { wallet, sessionExists } = useWallet();
+function Screens() {
+  const { wallet, sessionExists, reopening } = useWallet();
   const [flow, setFlow] = useState<Flow>("home");
 
   if (WALLET_DISABLED) return <MaintenanceScreen />;
 
-  if (wallet) return null;
+  if (wallet || reopening) return null;
 
   if (sessionExists) return <UnlockScreen />;
 

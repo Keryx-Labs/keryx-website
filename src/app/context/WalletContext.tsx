@@ -10,6 +10,7 @@ import {
 } from "react";
 import { deriveKey, type WalletKey } from "@/lib/wallet";
 import { saveSession, loadSession, clearSession, hasSession } from "@/lib/session";
+import { forgetOpen, isKeptOpen, keepOpen, reopen, touchOpen } from "@/lib/keepOpen";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -23,6 +24,8 @@ interface WalletContextValue {
   wallet: WalletState | null;
   /** True when an encrypted session exists in localStorage (ready to unlock with password). */
   sessionExists: boolean;
+  /** True while a wallet left open on the previous page is being reopened. */
+  reopening: boolean;
   /**
    * First-time setup: encrypt the mnemonic with the given password and unlock.
    */
@@ -49,10 +52,27 @@ const AUTO_LOCK_MS = 15 * 60 * 1000;
 export function WalletProvider({ children }: { children: ReactNode }) {
   const [wallet, setWallet]               = useState<WalletState | null>(null);
   const [sessionExists, setSessionExists] = useState(false);
+  const [reopening, setReopening]         = useState(isKeptOpen);
 
   // Initialise sessionExists on the client only (localStorage is not available in SSR).
   useEffect(() => {
     setSessionExists(hasSession());
+    if (!isKeptOpen()) return;
+    reopen(AUTO_LOCK_MS)
+      .then((mnemonic) => {
+        if (mnemonic && hasSession()) setWallet({ key: deriveKey(mnemonic), mnemonic });
+      })
+      .finally(() => setReopening(false));
+  }, []);
+
+  // A page restored by the Back button must not stay open once the wallet was locked elsewhere.
+  useEffect(() => {
+    const shown = (e: PageTransitionEvent) => {
+      if (!e.persisted) return;
+      reopen(AUTO_LOCK_MS).then((mnemonic) => { if (!mnemonic) setWallet(null); });
+    };
+    window.addEventListener("pageshow", shown);
+    return () => window.removeEventListener("pageshow", shown);
   }, []);
 
   // Inactivity auto-lock: any user interaction resets the timer.
@@ -61,7 +81,8 @@ export function WalletProvider({ children }: { children: ReactNode }) {
     let timer: ReturnType<typeof setTimeout>;
     const reset = () => {
       clearTimeout(timer);
-      timer = setTimeout(() => setWallet(null), AUTO_LOCK_MS);
+      touchOpen();
+      timer = setTimeout(() => { forgetOpen(); setWallet(null); }, AUTO_LOCK_MS);
     };
     const events = ["mousedown", "keydown", "touchstart", "scroll"] as const;
     events.forEach((e) => window.addEventListener(e, reset, { passive: true }));
@@ -75,6 +96,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
   const setup = useCallback(async (mnemonic: string, password: string) => {
     const key = deriveKey(mnemonic);
     await saveSession(mnemonic, password);
+    await keepOpen(mnemonic);
     setWallet({ key, mnemonic });
     setSessionExists(true);
   }, []);
@@ -83,20 +105,25 @@ export function WalletProvider({ children }: { children: ReactNode }) {
     const mnemonic = await loadSession(password);
     if (!mnemonic) return false;
     const key = deriveKey(mnemonic);
+    await keepOpen(mnemonic);
     setWallet({ key, mnemonic });
     return true;
   }, []);
 
   const disconnect = useCallback(() => {
     clearSession();
+    forgetOpen();
     setWallet(null);
     setSessionExists(false);
   }, []);
 
-  const lock = useCallback(() => setWallet(null), []);
+  const lock = useCallback(() => {
+    forgetOpen();
+    setWallet(null);
+  }, []);
 
   return (
-    <WalletCtx.Provider value={{ wallet, sessionExists, setup, unlock, disconnect, lock }}>
+    <WalletCtx.Provider value={{ wallet, sessionExists, reopening, setup, unlock, disconnect, lock }}>
       {children}
     </WalletCtx.Provider>
   );
