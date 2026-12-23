@@ -7,8 +7,6 @@ nav {
   gap: clamp(16px, 2vw, 31px);
 }
 .dagPage {
-  width: min(92%, 1536px);
-  margin: auto;
   padding: 28px 0 70px;
 }
 body[data-page='graph'] {
@@ -48,7 +46,7 @@ body[data-page='graph'] {
 }
 .dagTitle .textlink {
   font-size: 14px;
-  color: #a5bead;
+  color: var(--grey);
   border-bottom: 1px solid #a5bead33;
 }
 #observatory {
@@ -95,7 +93,7 @@ body[data-page='graph'] {
 .netName,
 .choose {
   font-size: 14px;
-  color: #b0bfb5;
+  color: var(--grey);
 }
 .netName {
   border-left: var(--line);
@@ -104,7 +102,7 @@ body[data-page='graph'] {
 .choose {
   gap: 11px;
 }
-#depth {
+:is(#depth, #view) {
   display: flex;
   align-items: center;
   background: #050b07;
@@ -112,12 +110,12 @@ body[data-page='graph'] {
   border-radius: 8px;
   gap: 1px;
 }
-#depth button {
+:is(#depth, #view) button {
   font: 500 13px var(--mono);
   padding: 6px 12px;
   border-radius: 6px;
 }
-#depth [aria-pressed='true'],
+:is(#depth, #view) [aria-pressed='true'],
 .hud [aria-pressed='true'] {
   color: var(--green);
   background: #123c1e;
@@ -136,7 +134,7 @@ body[data-page='graph'] {
   position: relative;
   height: clamp(420px, 54vh, 780px);
   overflow: hidden;
-  background: radial-gradient(ellipse at 50% 49%, #082612 0%, #051316 43%, #04090d 76%);
+  background: radial-gradient(ellipse at 50% 49%, #082612 0%, #05140b 43%, #040a06 76%);
 }
 #cosmos {
   display: block;
@@ -163,7 +161,7 @@ body[data-page='graph'] {
   gap: 23px;
 }
 .dagLegend span {
-  color: #c1cdc4;
+  color: var(--grey);
   font-size: 13px;
   display: inline-flex;
   align-items: center;
@@ -180,10 +178,10 @@ body[data-page='graph'] {
 }
 .dagLegend span:nth-child(2):before,
 .parallel .cubeMini {
-  background: linear-gradient(130deg, #aaffcc, #46abff 55%, #244dab);
+  background: linear-gradient(130deg, #7fd49b, #2c8a52 55%, #12502b);
 }
 .dagLegend span:nth-child(3):before {
-  background: #ffcf74;
+  background: #94ff5c;
 }
 .tipdata {
   right: 22px;
@@ -215,7 +213,7 @@ body[data-page='graph'] {
 .hud button {
   width: 42px;
   height: 40px;
-  color: #c4d8ca;
+  color: var(--grey);
   display: grid;
   place-items: center;
   line-height: 1;
@@ -242,7 +240,7 @@ body[data-page='graph'] {
   left: 22px;
   bottom: 26px;
   font-size: 13px;
-  color: #9aada1;
+  color: var(--grey);
   text-shadow: 0 2px 6px black;
 }
 .phoneGuide {
@@ -250,7 +248,7 @@ body[data-page='graph'] {
 }
 #dagFooter {
   padding: 14px 22px;
-  color: #94ab9c;
+  color: var(--grey);
   gap: 26px;
   font-size: 14px;
   border-top: var(--line);
@@ -287,7 +285,7 @@ body[data-page='graph'] {
   white-space: nowrap;
   padding: 9px 13px;
   font: 12px/1.7 var(--mono);
-  color: #aabfb2;
+  color: var(--grey);
 }
 #hoverInfo b {
   display: block;
@@ -406,7 +404,7 @@ body:has(.immersive) {
   margin-top: 7px;
   display: block;
   font-size: 12px;
-  color: #92aa9b;
+  color: var(--grey);
 }
 html:not(.still) #stream a.fresh {
   animation: land 0.5s ease backwards;
@@ -478,7 +476,7 @@ html:not(.still) #stream a.fresh {
     justify-content: space-between;
     width: 100%;
   }
-  #depth button {
+  :is(#depth, #view) button {
     padding: 6px 11px;
   }
   #freeze {

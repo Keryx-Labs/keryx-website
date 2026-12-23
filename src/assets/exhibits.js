@@ -17,7 +17,7 @@
     const { sin, cos, abs, min, max, PI, hypot } = Math,
       T = 2 * PI;
     const mint = '#51ff82',
-      blue = '#64caff',
+      blue = '#3f9a5e',
       white = '#e0ffe9';
     let w,
       h,
@@ -190,7 +190,7 @@
       points.sort((a, b) => proj(...a)[2] - proj(...b)[2]).forEach((p) => cube(...p));
     }
     function intelligence() {
-      const index = $('#model').selectedIndex;
+      const index = $('#chat-app select')?.selectedIndex || 0;
       const radius = 77 + index * 1.1 + impulse * 6;
       camera(time * 0.34, 0.27 * cos(time * 0.41), -0.23);
       orbit(137, -0.34, 1.25, 4);
@@ -308,7 +308,7 @@
             y = 31 - v * 83 + 8 * sin(i * 0.27 + j * 0.21 + time * 1.16);
           row.push(proj(x, y, z));
         }
-        const shade = gradient(row[0], row[64], ['#0e6a31', '#3dff6e', '#64caff']);
+        const shade = gradient(row[0], row[64], ['#0e6a31', '#3dff6e', '#8ff0aa']);
         ctx.globalAlpha = 0.28 + j * 0.041;
         path(row, shade, j === 16 ? 2 : 1, undefined);
         if (j % 4 === 0) dot(row[Math.floor((time * 12 + j * 4) % 65)], 1.9, mint, 13);
@@ -336,7 +336,7 @@
         ctx.fillRect(x, y, 1.4, 1.4);
       }
       if (['explorer', 'blocks', 'detail'].includes(page)) chain();
-      else if (page === 'infer') intelligence();
+      else if (['home', 'infer', 'gateway'].includes(page)) intelligence();
       else if (page === 'wallet') coin();
       else if (page === 'whitepaper') paper();
       else terrain();
@@ -358,16 +358,18 @@
       request();
     }
     function state() {
+      if (!button) return request();
       button.setAttribute('aria-label', (button.title = paused ? 'Play animation' : 'Pause animation'));
       button
         .querySelector('path')
         .setAttribute('d', paused ? 'M6 3l14 9L6 21z' : 'M6 4h4v16H6zm8 0h4v16h-4z');
       request();
     }
-    button.onclick = () => {
-      paused = !paused;
-      state();
-    };
+    if (button)
+      button.onclick = () => {
+        paused = !paused;
+        state();
+      };
     matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', (e) => {
       paused = e.matches;
       state();
@@ -396,8 +398,8 @@
         if (!paused) impulse = 1;
       }
     });
-    if ($('#model'))
-      $('#model').addEventListener('change', () => {
+    if ($('#chat-app'))
+      $('#chat-app').addEventListener('change', () => {
         if (!paused) impulse = 1;
         request();
       });
@@ -406,7 +408,7 @@
   }
   for (const p of $$('.inner .panel')) {
     p.addEventListener('pointermove', (e) => {
-      if (button.title === 'Play animation') return;
+      if (button?.title === 'Play animation') return;
       const b = p.getBoundingClientRect();
       p.style.setProperty('--x', e.clientX - b.left + 'px');
       p.style.setProperty('--y', e.clientY - b.top + 'px');
@@ -417,14 +419,20 @@
     const track = document.createElement('div');
     track.id = 'progress';
     document.body.append(track);
-    const headings = $$('article h2'),
+    const headings = $$('article :is(h2, h3, h4)[id]'),
+      list = $('aside'),
       links = $$('aside a');
     function scroll() {
       const bounds = $('article').getBoundingClientRect();
       track.style.width =
         Math.max(0, Math.min(100, (100 * (innerHeight - bounds.top)) / bounds.height)) + '%';
       const heading = headings.filter((h) => h.getBoundingClientRect().top <= 156).at(-1);
-      links.forEach((l) => l.classList.toggle('current', heading && l.hash === '#' + heading.id));
+      const link = links.find((l) => heading && l.hash === '#' + heading.id);
+      if (link?.classList.contains('current')) return;
+      links.forEach((l) => l.classList.toggle('current', l === link));
+      // Keeps the current entry in sight without moving the page.
+      if (link && list.scrollHeight > list.clientHeight)
+        list.scrollTop = link.offsetTop - list.clientHeight / 2;
     }
     window.addEventListener('scroll', scroll, { passive: true });
     scroll();

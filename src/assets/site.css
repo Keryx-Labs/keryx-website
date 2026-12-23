@@ -15,7 +15,7 @@
   --bg: #060907;
   --card: #0c110e;
   --fg: #f4f7f5;
-  --grey: #a3afa7;
+  --grey: #82c791;
   --green: #51f27c;
   --border: #213026;
   --line: 1px solid var(--border);
@@ -148,7 +148,7 @@ nav,
   gap: clamp(20px, 2.4vw, 40px);
   font-size: 0.92rem;
   font-weight: 500;
-  color: #bec6c0;
+  color: var(--grey);
 }
 nav summary {
   display: flex;
@@ -158,7 +158,7 @@ nav summary {
 nav summary svg {
   width: 14px;
   height: 14px;
-  color: #98a79d;
+  color: var(--grey);
   transition: transform 0.2s;
 }
 .drop[open] svg {
@@ -369,7 +369,7 @@ p {
   max-width: 27em;
   line-height: 1.62;
   letter-spacing: -0.012em;
-  color: #acb6af;
+  color: var(--grey);
 }
 .actions {
   gap: 14px;
@@ -400,7 +400,7 @@ p {
   align-items: center;
   gap: 10px;
   font-size: 0.92rem;
-  color: #aab6ad;
+  color: var(--grey);
   margin-bottom: 12px;
   line-height: 1.25;
 }
@@ -845,7 +845,7 @@ article h4 {
 }
 article p,
 article li {
-  color: #bbc6be;
+  color: #a7d6b1;
 }
 article p {
   margin-bottom: 1em;

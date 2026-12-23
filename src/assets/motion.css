@@ -53,7 +53,7 @@
   place-items: center;
   width: 34px;
   height: 34px;
-  color: #b0ceb8;
+  color: var(--grey);
   border-radius: 50%;
   border: 1px solid #addbb933;
   background: #0b140eb8;
@@ -144,7 +144,7 @@ body:has(.expanded) header {
   font-size: 13px;
   border-bottom: var(--line);
   padding-bottom: 14px;
-  color: #a9bfb0;
+  color: var(--grey);
 }
 .console-top > span {
   gap: 12px;
@@ -649,34 +649,4 @@ html:not(.still) .flow .chip {
   max-height: 130vw;
   inset: 0;
   margin: auto;
-}
-.reviewbar {
-  padding: 7px 4%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 22px;
-  color: #a4cfb0;
-  background: #102516;
-  font:
-    500 13px/1.5 Inter,
-    Arial,
-    sans-serif;
-  text-align: center;
-}
-.reviewbar a {
-  color: var(--green);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-@media (max-width: 450px) {
-  .reviewbar {
-    font-size: 12px;
-    gap: 13px;
-  }
-}
-@media print {
-  .reviewbar {
-    display: none;
-  }
 }

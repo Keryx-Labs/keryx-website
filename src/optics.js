@@ -4,7 +4,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 const { sin, cos, min, max, PI, abs } = Math,
   TAU = 2 * PI;
 const mint = [0.18, 1, 0.4],
-  sky = [0.3, 0.71, 1],
+  moss = [0.13, 0.5, 0.27],
   silver = [0.85, 1, 0.89];
 function renderer(canvas) {
   const opts = { alpha: true, antialias: true, powerPreference: 'low-power' };
@@ -180,7 +180,7 @@ function exhibit(canvas, page, stop) {
     return mat;
   }
   const glass = coat(mint, 0, 1, 0.88),
-    aqua = coat(sky, 0, 1, 0.9),
+    aqua = coat(moss, 0, 1, 0.9),
     bright = coat(mint, 2),
     ice = coat(silver, 2),
     chrome = coat(silver, 4),
@@ -269,7 +269,7 @@ function exhibit(canvas, page, stop) {
     bounce = 0;
   let values = [];
   const block = new T.BoxGeometry(1, 1, 1);
-  function logo() {
+  function logo(size = 1.82, parent = root, z = 0.165) {
     // Embed the official icon for WebGL, including local file previews.
     const texture = new T.TextureLoader().load(emblem, () => request());
     texture.colorSpace = T.SRGBColorSpace;
@@ -279,9 +279,157 @@ function exhibit(canvas, page, stop) {
       depthWrite: false,
       toneMapped: false,
     });
-    add(new T.PlaneGeometry(1.82, 1.82), face, root, 0, 0, 0.165);
+    return add(new T.PlaneGeometry(size, size), face, parent, 0, 0, z);
   }
-  if (page === 'wallet') {
+  // Parts shared by the robots of the gateway and of the home page.
+  function robots() {
+    const soft = (w, h, d, r, mat, parent, x = 0, y = 0, z = 0) =>
+      add(new RoundedBoxGeometry(w, h, d, 7, r), mat, parent, x, y, z);
+    const shell = coat([0.1, 0.78, 0.34], 4, 1, 1.25),
+      trim = coat([0.035, 0.3, 0.14], 4, 1, 1.1),
+      screen = coat([0.006, 0.05, 0.026], 4, 1, 0.8),
+      glow = coat(mint, 2),
+      halo = coat(mint, 2, 0.32);
+    // A head with a dark visor and two eyes; the drones reuse it.
+    function face(parent, k) {
+      const head = group(parent);
+      soft(1.5 * k, 1.1 * k, 1.12 * k, 0.4 * k, shell, head);
+      soft(1.23 * k, 0.76 * k, 0.3 * k, 0.14 * k, trim, head, 0, -0.01 * k, 0.45 * k);
+      soft(1.14 * k, 0.67 * k, 0.3 * k, 0.13 * k, screen, head, 0, -0.01 * k, 0.475 * k);
+      const eyes = [-1, 1].map((side) => {
+        const eye = add(new T.CapsuleGeometry(0.075 * k, 0.12 * k, 6, 16), glow, head);
+        eye.position.set(0.25 * side * k, 0.05 * k, 0.625 * k);
+        eye.scale.z = 0.35;
+        return eye;
+      });
+      for (const side of [-1, 1]) {
+        const ear = add(new T.CylinderGeometry(0.25 * k, 0.25 * k, 0.14 * k, 40), trim, head);
+        ear.position.set(0.8 * side * k, 0, 0);
+        ear.rotation.z = PI / 2;
+        const light = add(new T.TorusGeometry(0.17 * k, 0.022 * k, 8, 48), glow, head);
+        light.position.set(0.875 * side * k, 0, 0);
+        light.rotation.y = PI / 2;
+      }
+      rod(new T.Vector3(0, 0.52 * k, 0), new T.Vector3(0, 0.8 * k, 0), 0.024 * k, trim, head);
+      const tip = pearl(0.075 * k, head, 0, 0.84 * k, 0, glow);
+      return { head, eyes, tip };
+    }
+    return { soft, shell, trim, screen, glow, halo, face };
+  }
+  if (page === 'home') {
+    // Agents around the network core: a dollar goes in, a sealed answer comes back.
+    const { soft, shell, trim, screen, glow, face } = robots();
+    const core = group();
+    soft(1.5, 1.5, 1.5, 0.3, shell, core);
+    for (const [x, y] of [
+      [0, 0],
+      [PI / 2, 0],
+      [PI, 0],
+      [-PI / 2, 0],
+      [0, PI / 2],
+      [0, -PI / 2],
+    ]) {
+      const side = group(core);
+      side.rotation.set(y, x, 0, 'YXZ');
+      soft(1.14, 1.14, 0.1, 0.045, screen, side, 0, 0, 0.735);
+      logo(0.94, side, 0.79);
+    }
+    const hoops = [1.42, 1.56].map((r, n) => {
+      const h = group();
+      ring(r, n ? 0.008 : 0.016, n ? bright : trim, h);
+      for (let i = 0; i < 8; i++) {
+        const u = (i / 8) * TAU;
+        pearl(n ? 0.026 : 0.038, h, r * cos(u), r * sin(u), 0, glow);
+      }
+      return h;
+    });
+    const sign = document.createElement('canvas');
+    sign.width = sign.height = 128;
+    const pen = sign.getContext('2d');
+    pen.fillStyle = '#04150b';
+    pen.arc(64, 64, 62, 0, TAU);
+    pen.fill();
+    pen.fillStyle = '#7dffa4';
+    pen.font = '700 92px sans-serif';
+    pen.textAlign = 'center';
+    pen.textBaseline = 'middle';
+    pen.fillText('$', 64, 70);
+    const dollar = new T.MeshBasicMaterial({
+      map: new T.CanvasTexture(sign),
+      transparent: true,
+      toneMapped: false,
+    });
+    const rimmed = new T.CylinderGeometry(0.17, 0.17, 0.05, 40).rotateX(PI / 2),
+      stampGeo = new T.CircleGeometry(0.135, 32);
+    const agents = [
+      { x: -2.05, y: 0.95, z: 0.5, k: 0.52 },
+      { x: 2.1, y: 0.72, z: 0.1, k: 0.46 },
+      { x: -1.45, y: -1.55, z: 0.9, k: 0.44 },
+      { x: 1.6, y: -1.45, z: 0.8, k: 0.54 },
+    ].map((a, n) => {
+      const coin = group();
+      add(rimmed, shell, coin);
+      for (const side of [-1, 1]) {
+        const f = add(stampGeo, dollar, coin, 0, 0, 0.027 * side);
+        if (side < 0) f.rotation.y = PI;
+      }
+      const letter = group();
+      soft(0.3, 0.2, 0.06, 0.028, shell, letter);
+      soft(0.09, 0.09, 0.03, 0.013, glow, letter, 0, 0, 0.03);
+      const line = new T.BufferGeometry().setFromPoints([
+        new T.Vector3(a.x, a.y, a.z),
+        new T.Vector3(0, 0, 0),
+      ]);
+      root.add(
+        new T.Line(line, new T.LineBasicMaterial({ color: 0x2dffb4, opacity: 0.17, transparent: true })),
+      );
+      return { ...a, ...face(root, a.k), coin, letter, n };
+    });
+    const ease = (x) => x * x * (3 - 2 * x);
+    jobs.push(() => {
+      root.rotation.set(0.12 + pitch * 0.6, 0.16 * sin(t * 0.32) + turn, 0.02 * sin(t * 0.8));
+      core.rotation.set(0.3 + 0.08 * sin(t * 0.7), t * 0.32, 0.08);
+      let glowing = 0;
+      agents.forEach(({ x, y, z, k, head, eyes, tip, coin, letter, n }) => {
+        const bob = 0.07 * sin(t * 1.3 + n * 1.9);
+        head.position.set(x, y + bob, z);
+        head.rotation.set(
+          0.1 * y + 0.05 * sin(t + n),
+          -0.24 * x + 0.12 * sin(t * 0.6 + n),
+          0.08 * sin(t * 1.1 + n),
+        );
+        const blink = 1 - 0.9 * Math.exp(-((((t + n * 1.3) % 4.6) - 4) ** 2) / 0.0035);
+        eyes.forEach((e) => (e.scale.y = blink));
+        // One round: the payment out, the work, the answer back, a pause.
+        const u = (t * 0.21 + n * 0.27) % 1,
+          pay = u / 0.32,
+          back = (u - 0.44) / 0.32;
+        coin.visible = pay < 1;
+        letter.visible = back > 0 && back < 1;
+        const place = (thing, far) => {
+          const w = 0.16 + 0.62 * far;
+          thing.position.set(
+            x * w,
+            (y + bob) * w + 0.22 * sin(far * PI),
+            z * w + 0.75 * (1 - far) + 0.2,
+          );
+        };
+        place(coin, 1 - ease(min(1, pay)));
+        coin.rotation.y = t * 3 + n;
+        coin.scale.setScalar(min(1, 6 * pay, 6 * max(0.01, 1 - pay)));
+        place(letter, ease(max(0, min(1, back))));
+        letter.rotation.set(0.15 * sin(t * 2), 0.5 * sin(t * 1.6 + n), 0.1);
+        letter.scale.setScalar(max(0.01, min(1.15, 6 * back, 6 * (1 - back))));
+        const glad = back > 0.9 || u > 0.76 ? Math.exp(-max(0, u - 0.76) * 14) : 0;
+        tip.scale.setScalar(0.075 * k * (1 + 0.9 * glad));
+        head.position.y += 0.1 * glad * abs(sin(t * 9));
+        glowing += max(0, 1 - abs(u - 0.36) * 9);
+      });
+      core.scale.setScalar(1 + 0.05 * min(1, glowing));
+      hoops[0].rotation.set(1.25 + 0.1 * sin(t * 0.5), 0.25, t * 0.35);
+      hoops[1].rotation.set(1.05, -0.5, -t * 0.28);
+    });
+  } else if (page === 'wallet') {
     for (const [radius, depth, z, mat] of [
       [1.347, 0.21, 0, green],
       [1.319, 0.245, 0, chrome],
@@ -320,50 +468,273 @@ function exhibit(canvas, page, stop) {
       ),
     );
   } else if (page === 'infer') {
-    const cage = group(),
-      cors = group();
-    const crystal = add(new T.IcosahedronGeometry(0.66, 0), coat(mint, 4), cors);
-    const shell = add(new T.SphereGeometry(1.31, 72, 48), coat(mint, 3, 0.34), cage);
-    const grid = new T.EdgesGeometry(new T.IcosahedronGeometry(1.37, 2), 1);
-    const shellLines = new T.LineSegments(
-      grid,
-      new T.LineBasicMaterial({ color: 0x2dffb4, opacity: 0.34, transparent: true }),
-    );
-    cage.add(shellLines);
-    const centers = [];
-    const pos = grid.getAttribute('position');
-    const seen = new Set();
-    for (let i = 0; i < pos.count; i++) {
-      const a = new T.Vector3().fromBufferAttribute(pos, i);
-      const key = a
-        .toArray()
-        .map((x) => x.toFixed(3))
-        .join('/');
-      if (!seen.has(key)) {
-        centers.push(a);
-        seen.add(key);
+    // A conversation: the prompt is written, sealed under a padlock, sent, then answered.
+    const pane = new T.MeshBasicMaterial({ color: 0x06200f }),
+      edge = coat(mint, 2, 1, 0.8),
+      reply = coat(mint, 2, 1, 0.95),
+      dim = coat([0.1, 0.62, 0.28], 0, 1, 1.1),
+      steel = coat([0.14, 0.9, 0.4], 4, 1, 1.5);
+    const smooth = (x) => {
+      const u = max(0, min(1, x));
+      return u * u * (3 - 2 * u);
+    };
+    // A rounded panel whose tail points down on one side.
+    function bubble(w, h, side) {
+      const g = group(),
+        o = new T.Shape(),
+        x = w / 2,
+        y = h / 2,
+        r = 0.24;
+      o.moveTo(-x + r, y);
+      o.lineTo(x - r, y);
+      o.quadraticCurveTo(x, y, x, y - r);
+      if (side > 0) {
+        o.lineTo(x, -y - 0.3);
+        o.lineTo(x - 0.42, -y);
+      } else {
+        o.lineTo(x, -y + r);
+        o.quadraticCurveTo(x, -y, x - r, -y);
       }
+      if (side < 0) {
+        o.lineTo(-x + 0.42, -y);
+        o.lineTo(-x, -y - 0.3);
+      } else {
+        o.lineTo(-x + r, -y);
+        o.quadraticCurveTo(-x, -y, -x, -y + r);
+      }
+      o.lineTo(-x, y - r);
+      o.quadraticCurveTo(-x, y, -x + r, y);
+      const solid = new T.ExtrudeGeometry(o, {
+        depth: 0.16,
+        bevelSize: 0.03,
+        bevelThickness: 0.03,
+        bevelSegments: 4,
+        curveSegments: 14,
+      });
+      add(solid, pane, g, 0, 0, -0.1);
+      const line = o.getSpacedPoints(150).map((v) => new T.Vector3(v.x, v.y, 0.09));
+      const tube = new T.TubeGeometry(new T.CatmullRomCurve3(line, true), 300, 0.017, 8, true);
+      add(tube, edge, g);
+      return g;
     }
-    const neurons = new T.InstancedMesh(new T.IcosahedronGeometry(0.026, 1), bright, centers.length);
-    const mat = new T.Matrix4();
-    centers.forEach((v, i) => neurons.setMatrixAt(i, mat.makeTranslation(...v.toArray())));
-    cage.add(neurons);
-    const beams = coat(sky, 2, 0.46);
-    for (let i = 0; i < centers.length; i += 6) rod(new T.Vector3(), centers[i], 0.006, beams, cage);
-    for (let i = 0; i < 4; i++) {
-      const m = ring(0.82 + 0.062 * i, 0.011, i % 2 ? chrome : bright, cors);
-      m.rotation.set(1 + i * 0.36, 0.17 * i, i);
+    // Text typed letter by letter on a transparent sheet.
+    function text(parent, lines, left, top, em, color) {
+      const sheet = document.createElement('canvas'),
+        pen = sheet.getContext('2d'),
+        px = 72,
+        gap = 1.42,
+        size = Math.max(...lines.map((l) => l.length)) + 1,
+        total = lines.join('').length;
+      sheet.width = Math.ceil(size * px * 0.6);
+      sheet.height = Math.ceil(lines.length * px * gap);
+      const texture = new T.CanvasTexture(sheet);
+      texture.colorSpace = T.SRGBColorSpace;
+      texture.anisotropy = r.capabilities.getMaxAnisotropy();
+      const mat = new T.MeshBasicMaterial({ map: texture, transparent: true, depthWrite: false });
+      const w = (sheet.width / px) * em,
+        h = (sheet.height / px) * em;
+      add(new T.PlaneGeometry(w, h), mat, parent, left + w / 2, top - h / 2, 0.12);
+      let shown = -1;
+      function draw(n) {
+        shown = n;
+        pen.clearRect(0, 0, sheet.width, sheet.height);
+        pen.font = '600 ' + px + 'px "JetBrains Mono", monospace';
+        pen.textBaseline = 'middle';
+        pen.fillStyle = color;
+        let rest = n;
+        lines.forEach((line, row) => {
+          const part = line.slice(0, max(0, rest)),
+            y = (row + 0.5) * px * gap;
+          pen.fillText(part, 0, y);
+          // The cursor follows the last letter until the text is complete.
+          if (n < total && rest >= 0 && rest < line.length)
+            pen.fillRect(part.length * px * 0.6 + 4, y - px * 0.46, px * 0.5, px * 0.86);
+          rest -= line.length;
+        });
+        texture.needsUpdate = true;
+      }
+      document.fonts.load('600 ' + px + 'px "JetBrains Mono"').then(() => {
+        draw(shown);
+        request();
+      });
+      return (part, opacity) => {
+        const n = Math.round(total * max(0, min(1, part)));
+        if (n !== shown) draw(n);
+        mat.opacity = part > 0 ? opacity : 0;
+      };
     }
-    orbit(1.79, 1.13, 0.53, 0.83);
-    orbit(2.19, 1.4, -0.37, -0.92);
+    const ask = bubble(2.75, 0.98, 1),
+      answer = bubble(3.05, 1.2, -1);
+    ask.position.set(0.72, 0.78, 0.1);
+    answer.position.set(-0.5, -0.74, 0.35);
+    const typeAsk = text(ask, ['Who can read', 'my prompt?'], -1.05, 0.35, 0.22, '#c9ffd6');
+    const typeAnswer = text(
+      answer,
+      ['Only you and the miners', 'of the model. The answer', 'is sealed to your wallet.'],
+      -1.36,
+      0.41,
+      0.18,
+      '#5dff8e',
+    );
+    // The sealed prompt: a grid of cipher blocks, which then travel to the answer.
+    const cells = [];
+    for (let row = 0; row < 3; row++)
+      for (let col = 0; col < 11; col++) {
+        const x = -1.02 + col * 0.19,
+          y = 0.25 - row * 0.25;
+        cells.push({ x, y, col, row, m: box(x, y, 0.16, 0.135, 0.135, 0.1, dim, root, 0.03) });
+      }
+    const lock = group(ask);
+    lock.position.set(-1.36, 0.45, 0.2);
+    const shackle = group(lock);
+    const arc = add(new T.TorusGeometry(0.15, 0.036, 12, 40, PI), ice, shackle, 0, 0.12, 0);
+    arc.scale.y = 1.1;
+    for (const side of [-1, 1]) {
+      const leg = add(
+        new T.CylinderGeometry(0.036, 0.036, 0.16, 14),
+        ice,
+        shackle,
+        0.15 * side,
+        0.05,
+        0,
+      );
+      leg.scale.y = side < 0 ? 1.4 : 1;
+    }
+    box(0, -0.13, 0, 0.5, 0.38, 0.2, steel, lock, 0.1);
+    pearl(0.052, lock, 0, -0.1, 0.1, ice);
+    box(0, -0.18, 0.1, 0.034, 0.12, 0.03, ice, lock, 0.01);
+    const waiting = [0, 1, 2].map((n) => pearl(0.075, answer, -0.3 + n * 0.3, 0, 0.17, reply));
+    root.scale.setScalar(1.06);
+    const from = new T.Vector3(),
+      to = new T.Vector3();
     jobs.push(() => {
-      const model = document.querySelector('#model').selectedIndex;
-      cage.rotation.set(0.42 + pitch, t * 0.24 + turn, 0.31);
-      neurons.scale.setScalar(1 + 0.02 * sin(t * 1.65));
-      cors.rotation.set(t * 0.35, t * -0.36, 0.28);
-      crystal.rotation.set(t * 0.61, model * 0.72, t * 0.22);
-      cors.scale.setScalar(0.85 + model * 0.024 + 0.21 * bounce);
-      shell.material.uniforms.opacity.value = 0.29 + 0.04 * sin(t * 1.43) + bounce * 0.24;
+      // Starts, and rests when paused, on a finished conversation.
+      const u = (t + 8.2) % 11,
+        leave = smooth((u - 10.3) / 0.6);
+      root.rotation.set(0.04 + pitch * 0.6, -0.24 + 0.1 * sin(t * 0.5) + turn * 0.8, 0);
+      ask.position.y = 0.78 + 0.03 * sin(t * 1.3);
+      answer.position.y = -0.74 + 0.03 * sin(t * 1.3 + 1.6);
+      answer.scale.setScalar(1 + 0.05 * bounce);
+      const sealed = smooth((u - 2.2) / 0.4),
+        opened = smooth((u - 7.6) / 0.5);
+      typeAsk(u < 7 ? (u - 0.2) / 1.7 : 1, u < 7 ? 1 - sealed : opened * (1 - leave));
+      typeAnswer((u - 5.2) / 2.3, 1 - leave);
+      shackle.position.y = 0.13 * (1 - sealed) + 0.13 * opened;
+      shackle.rotation.y = -0.55 * (1 - sealed) - 0.55 * opened;
+      lock.scale.setScalar(1 + 0.22 * sin(PI * max(0, min(1, (u - 2.3) / 0.5))));
+      lock.rotation.y = 0.18 * sin(t * 0.9);
+      for (const { m, x, y, col, row } of cells) {
+        const fly = smooth((u - 3.1 - col * 0.055 - row * 0.09) / 1.05);
+        from.set(x, y, 0.16).add(ask.position);
+        to.set(-0.5 + x * 0.2, -0.74, 0.5);
+        m.position.lerpVectors(from, to, fly);
+        m.position.x += 0.5 * sin(PI * fly) * (row - 0.4);
+        m.position.z += 0.75 * sin(PI * fly);
+        const flicker = 0.75 + 0.25 * sin(t * 7 + col * 2.3 + row * 4.1);
+        const s = sealed * flicker * (1 - smooth((fly - 0.8) / 0.2));
+        m.visible = s > 0.02;
+        m.scale.setScalar(max(s, 0.01));
+        m.rotation.set(fly * 4, fly * 5 + (1 - sealed) * 2, 0);
+      }
+      waiting.forEach((m, n) => {
+        const on = smooth((u - 3.9) / 0.3) * (1 - smooth((u - 5) / 0.25));
+        m.visible = on > 0.02;
+        m.scale.setScalar(0.075 * max(0.01, on) * (1 + 0.3 * sin(t * 6 - n * 0.9)));
+      });
+    });
+  } else if (page === 'gateway') {
+    const { soft, shell, trim, screen, glow, halo, face } = robots();
+    const bot = group(),
+      main = face(bot, 1);
+    main.head.position.y = 0.52;
+    const smile = add(new T.TorusGeometry(0.13, 0.019, 8, 28, PI), glow, main.head, 0, -0.13, 0.63);
+    smile.rotation.z = PI;
+    smile.scale.z = 0.4;
+    add(new T.CylinderGeometry(0.17, 0.21, 0.2, 32), trim, bot, 0, -0.1, 0);
+    const torso = group(bot);
+    torso.position.y = -0.62;
+    soft(1.02, 0.86, 0.76, 0.33, shell, torso);
+    const badge = add(new T.CylinderGeometry(0.25, 0.25, 0.09, 48), screen, torso, 0, 0.02, 0.37);
+    badge.rotation.x = PI / 2;
+    const core = add(new T.TorusGeometry(0.255, 0.02, 10, 64), glow, torso, 0, 0.02, 0.415);
+    logo(0.36, torso, 0.425).position.y = 0.02;
+    // Arms hang from the shoulders; the right one waves.
+    const arms = [-1, 1].map((side) => {
+      const arm = group(torso);
+      arm.position.set(0.6 * side, 0.22, 0);
+      pearl(0.145, arm, 0, 0, 0, trim);
+      add(new T.CapsuleGeometry(0.09, 0.32, 6, 18), shell, arm, 0, -0.29, 0);
+      const hand = group(arm);
+      hand.position.y = -0.55;
+      const cuff = add(new T.TorusGeometry(0.095, 0.022, 8, 32), glow, hand, 0, 0.05, 0);
+      cuff.rotation.x = PI / 2;
+      pearl(0.135, hand, 0, -0.06, 0, shell);
+      return { arm, side };
+    });
+    // It hovers over rings of light instead of standing on legs.
+    const thrust = [0, 1, 2].map((n) => {
+      const m = add(new T.TorusGeometry(0.33 - n * 0.075, 0.017, 8, 64), n ? halo : glow, bot);
+      m.rotation.x = PI / 2;
+      return m;
+    });
+    const drones = [0, 1].map((n) => {
+      const d = face(scene, 0.25);
+      // A sealed packet shuttles between the drone and the robot.
+      const packet = soft(0.13, 0.13, 0.13, 0.03, glow, scene);
+      return { ...d, n, packet };
+    });
+    root.scale.setScalar(1.12);
+    const ease = (x) => x * x * (3 - 2 * x);
+    // 1 while the eyes are open, close to 0 for a blink.
+    const lids = (u) => 1 - 0.9 * Math.exp(-(((u % 4.3) - 4) ** 2) / 0.0035);
+    jobs.push(() => {
+      root.rotation.set(0.05 + pitch * 0.35, -0.3 + 0.16 * sin(t * 0.5) + turn, 0.03 * sin(t * 0.9));
+      main.head.rotation.set(
+        pitch * 0.6 + 0.05 * sin(t * 0.8) + 0.22 * bounce,
+        0.2 * sin(t * 0.37),
+        0.07 * sin(t * 0.63),
+      );
+      main.head.position.y = 0.52 + 0.022 * sin(t * 1.9);
+      main.eyes.forEach((e) => (e.scale.y = lids(t)));
+      const pulse = 1 + 0.12 * sin(t * 3.1) + 0.5 * bounce;
+      main.tip.scale.setScalar(0.075 * pulse);
+      core.scale.setScalar(1 + 0.03 * sin(t * 3.1) + 0.08 * bounce);
+      // A wave of three seconds, every nine.
+      const w = t % 9,
+        up = w > 1 && w < 4.4 ? ease(min(1, (w - 1) / 0.5)) * ease(min(1, (4.4 - w) / 0.5)) : 0;
+      arms.forEach(({ arm, side }) => {
+        const rest = side * (0.2 + 0.05 * sin(t * 1.4 + side));
+        arm.rotation.set(
+          0.1 * sin(t * 1.1 + side),
+          0,
+          side > 0 ? rest + up * (2.35 + 0.33 * sin(t * 9)) : rest,
+        );
+      });
+      thrust.forEach((m, n) => {
+        const u = (t * 0.55 + n / 3) % 1;
+        m.position.y = -1.13 - 0.42 * u;
+        m.scale.setScalar(1 - 0.45 * u);
+      });
+      drones.forEach(({ head, eyes, n, packet }) => {
+        // One drone on each side, never across the face.
+        const side = n ? 1 : -1;
+        head.position.set(
+          side * (1.95 + 0.16 * sin(t * 0.7 + n)),
+          0.35 - side * 0.3 + 0.2 * sin(t * 1.3 + n * 2),
+          0.45 * cos(t * 0.6 + n * 2),
+        );
+        head.rotation.set(0.12 * sin(t + n), -0.5 * side + turn, 0.12 * sin(t * 1.7 + n));
+        eyes.forEach((e) => (e.scale.y = lids(t + 1.7 + n)));
+        const trip = (t * 0.38 + n * 0.5) % 1,
+          out = ease(trip < 0.5 ? trip * 2 : 2 - trip * 2);
+        packet.position.set(
+          head.position.x * (1 - out) + side * 0.75 * out,
+          (head.position.y - 0.2) * (1 - out) - 0.55 * out + 0.3 * sin(out * PI),
+          head.position.z * (1 - out) + 0.55 * out,
+        );
+        packet.rotation.set(t * 1.3, t * 1.7 + n, 0);
+        packet.scale.setScalar(max(0.01, min(1, 7 * out, 7 * (1 - out))));
+      });
     });
   } else if (page === 'whitepaper') {
     const sheets = [];
@@ -444,64 +815,184 @@ function exhibit(canvas, page, stop) {
       jobs.push(() => root.rotation.set(0.42 + pitch, t * 0.43 + turn, 0.23));
     }
   } else {
-    const columns = [];
     if (page === 'distribution') {
-      const model = new RoundedBoxGeometry(0.274, 1, 0.274, 1, 0.028);
-      const bars = new T.InstancedMesh(model, glass, 36);
-      root.add(bars);
-      const m = new T.Object3D();
-      jobs.push(() => {
-        root.rotation.set(0.38 + pitch, -0.43 + turn + 0.17 * sin(t * 0.67), 0.05);
-        root.scale.setScalar(1.22);
-        for (let i = 0; i < 36; i++) {
-          const target = 0.12 + 1.59 * Math.sqrt(values[i] || 0);
-          columns[i] = paused ? target : (columns[i] || 0.09) * 0.89 + target * 0.11;
-          const len = columns[i];
-          m.position.set(((i % 9) - 4) * 0.322, -0.52 + len / 2, (Math.floor(i / 9) - 1.5) * 0.34);
-          m.scale.set(1, len, 1);
-          m.updateMatrix();
-          bars.setMatrixAt(i, m.matrix);
-          bars.setColorAt(i, new T.Color(...(i % 9 === 0 ? sky : mint)));
+      // The supply split as a raised ring: one segment per share, a KRX coin at its centre.
+      root.scale.setScalar(1.02);
+      const tints = [
+          [0.2, 1, 0.55],
+          [0.08, 0.92, 0.42],
+          [0.06, 0.72, 0.33],
+          [0.05, 0.54, 0.26],
+          [0.045, 0.4, 0.2],
+          [0.04, 0.3, 0.16],
+          [0.02, 0.17, 0.08],
+        ].map((v, i) => coat(v, 4, 1, i < 5 ? 1.45 : 0.75)),
+        disk = group();
+      let segments = [],
+        chosen = null;
+      const build = (shares) => {
+        for (const g of segments) {
+          disk.remove(g.host);
+          g.host.traverse((o) => o.geometry?.dispose());
         }
-        bars.instanceMatrix.needsUpdate = bars.instanceColor.needsUpdate = true;
+        const gap = 0.028;
+        let from = 0;
+        segments = shares.map((share, i) => {
+          const a = from * TAU + gap / 2,
+            b = (from += share) * TAU - gap / 2,
+            tall = 0.74 - 0.085 * i,
+            host = group(disk),
+            mid = (a + b) / 2;
+          const arc = new T.Shape();
+          arc.absarc(0, 0, 1.62, a, max(a + 0.01, b), false);
+          arc.absarc(0, 0, 0.88, max(a + 0.01, b), a, true);
+          const solid = new T.ExtrudeGeometry(arc, {
+            depth: tall,
+            bevelThickness: 0.035,
+            bevelSize: 0.03,
+            bevelSegments: 3,
+            curveSegments: max(6, Math.ceil(90 * share)),
+          });
+          solid.rotateX(-PI / 2);
+          add(solid, tints[i % tints.length], host);
+          const edge = new T.TorusGeometry(
+            1.63,
+            0.011,
+            6,
+            max(8, Math.ceil(110 * share)),
+            max(0.01, b - a),
+          );
+          edge.rotateZ(a);
+          edge.rotateX(-PI / 2);
+          add(edge, bright, host, 0, tall + 0.03, 0);
+          return { host, x: cos(mid), z: -sin(mid), out: 0, rise: 0 };
+        });
+      };
+      build([0.12, 0.22, 0.21, 0.07, 0.06, 0.02, 0.3]);
+      document.addEventListener('shares', (e) => {
+        build(e.detail);
+        request();
+      });
+      document.addEventListener('share', (e) => {
+        chosen = e.detail;
+        request();
+      });
+      const coin = group();
+      for (const [radius, depth, mat] of [
+        [0.56, 0.13, chrome],
+        [0.53, 0.15, green],
+        [0.45, 0.17, black],
+      ]) {
+        const c = add(new T.CylinderGeometry(radius, radius, depth, 72), mat, coin);
+        c.rotation.x = PI / 2;
+      }
+      for (const side of [-1, 1]) {
+        ring(0.46, 0.012, bright, coin, 0.088 * side);
+        const mark = logo(0.7, coin, 0.094 * side);
+        if (side < 0) mark.rotation.y = PI;
+      }
+      // Specks of KRX leave the coin for the segments.
+      const specks = Array.from({ length: 14 }, (_, i) => ({
+        mesh: pearl(0.024, root, 0, 0, 0, i % 3 ? bright : ice),
+        angle: i * 2.4,
+        lag: i / 14,
+      }));
+      jobs.push(() => {
+        root.rotation.set(0.62 + pitch, turn, 0.05 * sin(t * 0.6));
+        disk.position.y = -0.46;
+        disk.rotation.y = t * 0.16;
+        segments.forEach((g, i) => {
+          const goal = i === chosen ? 1 : 0;
+          g.out = paused ? goal : g.out * 0.86 + goal * 0.14;
+          g.rise += ((paused ? 1 : min(1, t * 0.9 - i * 0.09)) - g.rise) * (paused ? 1 : 0.12);
+          g.host.scale.y = max(0.02, g.rise);
+          g.host.position.set(
+            g.x * 0.2 * g.out,
+            0.03 * sin(t * 1.5 + i) + 0.22 * g.out,
+            g.z * 0.2 * g.out,
+          );
+        });
+        coin.position.y = 0.78 + 0.06 * sin(t * 1.4);
+        coin.rotation.y = t * 0.85;
+        specks.forEach(({ mesh, angle, lag }) => {
+          const u = (t * 0.33 + lag) % 1,
+            r = 0.2 + 1.05 * u,
+            a = angle + t * 0.16;
+          mesh.position.set(r * cos(a), 0.76 + 0.5 * sin(u * PI) - 0.62 * u * u, r * sin(a));
+          mesh.scale.setScalar(0.024 * min(1, 5 * u, 5 * (1 - u)));
+        });
       });
     } else {
-      const bars = new T.InstancedMesh(new RoundedBoxGeometry(0.062, 1, 0.18, 1, 0.026), glass, 62);
-      const curve = new T.BufferGeometry(),
-        sample = new Float32Array(62 * 3);
-      curve.setAttribute('position', new T.BufferAttribute(sample, 3));
-      const ridge = new T.Line(curve, new T.LineBasicMaterial({ color: 0xb1ffed }));
-      root.add(bars, ridge);
-      const m = new T.Object3D(),
-        ticker = pearl(0.057, root, 0, 0, 0, ice);
+      // Stacks of coins, each half the height of the one before: the halvings.
+      root.scale.setScalar(0.88);
+      const thick = 0.15,
+        radius = 0.43,
+        floor = -1.2,
+        counts = [16, 8, 4, 2, 1],
+        placeX = (n) => (n - 2) * 1.02;
+      const body = coat([0.09, 0.72, 0.3], 4, 1, 1.25),
+        rim = coat(mint, 2, 1, 0.9);
+      const spots = counts.flatMap((count, n) =>
+        Array.from({ length: count }, (_, i) => [
+          placeX(n) + 0.018 * sin(i * 5.3 + n),
+          floor + thick * (i + 0.5),
+          0.018 * cos(i * 3.7 + n),
+        ]),
+      );
+      const disc = new T.CylinderGeometry(radius, radius, thick * 0.86, 48),
+        hoop = new T.TorusGeometry(radius - 0.012, 0.012, 6, 56);
+      hoop.rotateX(PI / 2);
+      hoop.translate(0, thick * 0.43, 0);
+      const coins = new T.InstancedMesh(disc, body, spots.length),
+        hoops = new T.InstancedMesh(hoop, rim, spots.length),
+        at = new T.Matrix4();
+      spots.forEach((p, i) => {
+        at.makeTranslation(...p);
+        coins.setMatrixAt(i, at);
+        hoops.setMatrixAt(i, at);
+      });
+      root.add(coins, hoops);
+      counts.forEach((count, n) => {
+        const mark = logo(0.56);
+        mark.rotation.x = -PI / 2;
+        mark.position.set(placeX(n), floor + thick * count + 0.004, 0);
+      });
+      // Coins fall on the first stack; one in three burns up on the way.
+      const fresh = group();
+      add(disc, body, fresh);
+      add(hoop, rim, fresh);
+      const stamp = logo(0.56, fresh);
+      stamp.rotation.x = -PI / 2;
+      stamp.position.set(0, thick * 0.43 + 0.012, 0);
+      const embers = new T.InstancedMesh(new T.IcosahedronGeometry(0.03, 0), bright, 26),
+        spark = new T.Object3D(),
+        top = floor + thick * 16.5;
+      root.add(embers);
+      embers.frustumCulled = false;
       jobs.push(() => {
-        const high = max(...values, 0),
-          low = values.length ? min(...values) : 0;
-        root.rotation.set(0.32 + pitch, -0.27 + turn + 0.23 * sin(0.46 * t), 0.085);
-        for (let i = 0; i < 62; i++) {
-          const target = values.length
-            ? 0.22 +
-              (1.8 * (values[Math.round(((values.length - 1) * i) / 61)] - low)) / (high - low || 1)
-            : 0.16;
-          const h = (columns[i] = paused ? target : (columns[i] || 0.06) * 0.88 + target * 0.12);
-          const x = (i - 30.5) * 0.081;
-          m.position.set(x, -0.98 + h / 2, 0);
-          m.scale.set(1, h, 1);
-          m.updateMatrix();
-          bars.setMatrixAt(i, m.matrix);
-          bars.setColorAt(i, new T.Color(...(i % 10 === 0 ? sky : mint)));
-          sample.set([x, h - 0.96, 0], i * 3);
+        root.rotation.set(0.42 + pitch, 0.2 + turn + 0.13 * sin(0.46 * t), 0);
+        const cycle = t / 2.1,
+          u = cycle % 1,
+          burns = Math.floor(cycle) % 3 === 2,
+          fall = min(1, u / 0.55),
+          y = top + 0.8 * (1 - fall * fall);
+        fresh.visible = burns ? u < 0.36 : u < 0.97;
+        fresh.position.set(placeX(0), burns ? max(y, top + 0.4) : y, 0);
+        fresh.rotation.set(1.5 * (1 - fall), 0, 0.8 * (1 - fall));
+        const flame = burns ? max(0, (u - 0.3) / 0.7) : 0;
+        for (let i = 0; i < 26; i++) {
+          const a = i * 2.4,
+            r = 0.1 + 0.36 * ((i * 0.37) % 1) + 0.3 * flame;
+          spark.position.set(
+            placeX(0) + r * cos(a + flame * 2),
+            top + 0.35 + flame * (0.2 + 0.55 * ((i * 0.61) % 1)),
+            r * sin(a + flame * 2),
+          );
+          spark.scale.setScalar(flame > 0 ? max(0.001, 1.5 * (1 - flame)) : 0.001);
+          spark.updateMatrix();
+          embers.setMatrixAt(i, spark.matrix);
         }
-        const u = ((t * 0.18) % 1) * 61,
-          j = Math.floor(u);
-        ticker.position.set(
-          (u - 30.5) * 0.081,
-          columns[j] + (columns[j + 1] - columns[j]) * (u - j) - 0.95,
-          0.01,
-        );
-        bars.instanceMatrix.needsUpdate = bars.instanceColor.needsUpdate = true;
-        curve.attributes.position.needsUpdate = true;
-        ridge.frustumCulled = false;
+        embers.instanceMatrix.needsUpdate = true;
       });
     }
   }
@@ -549,17 +1040,20 @@ function exhibit(canvas, page, stop) {
     cam.updateProjectionMatrix();
     request();
   }
+  // The pages without a pause button still follow the reduced-motion setting.
   function state() {
+    if (!stop) return request();
     stop.setAttribute('aria-label', (stop.title = paused ? 'Play animation' : 'Pause animation'));
     stop
       .querySelector('path')
       .setAttribute('d', paused ? 'M6 3l14 9L6 21z' : 'M6 4h4v16H6zm8 0h4v16h-4z');
     request();
   }
-  stop.onclick = () => {
-    paused = !paused;
-    state();
-  };
+  if (stop)
+    stop.onclick = () => {
+      paused = !paused;
+      state();
+    };
   matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', (e) => {
     paused = e.matches;
     state();
@@ -616,7 +1110,7 @@ function exhibit(canvas, page, stop) {
     bounce = 1;
     request();
   });
-  document.querySelector('#model')?.addEventListener('change', () => {
+  document.querySelector('#chat-app')?.addEventListener('change', () => {
     bounce = 1;
     request();
   });

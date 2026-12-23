@@ -79,14 +79,6 @@
     text-transform: uppercase;
     font-size: 0.86rem;
   }
-  .reviewbar {
-    background: #0b160f;
-    color: var(--grey);
-    font: 400 12px/1.5 var(--sans);
-  }
-  .reviewbar a {
-    color: var(--mx-green);
-  }
   header {
     background: #070a08ed;
     border-bottom: 1px solid var(--mx-border);
@@ -345,13 +337,13 @@
   }
   .options button,
   .filters button,
-  #depth button {
+  :is(#depth, #view) button {
     font-size: 13px;
     border-radius: 5px;
   }
   .options [aria-pressed='true'],
   .filters [aria-pressed='true'],
-  #depth [aria-pressed='true'],
+  :is(#depth, #view) [aria-pressed='true'],
   .hud [aria-pressed='true'] {
     background: #0c381e;
     box-shadow: inset 0 0 0 1px var(--mx-fill);
@@ -367,8 +359,7 @@
     fill: var(--mx-dim);
     font-size: 12px;
   }
-  .barTrack i,
-  .histogram i {
+  .barTrack i {
     background: linear-gradient(100deg, var(--mx-fill), var(--mx-green));
   }
   .kpis {
@@ -382,7 +373,7 @@
     box-shadow: 0 0 10px var(--mx-green);
   }
   #geoCounts div + div b {
-    color: #8acbff;
+    color: #3fae52;
   }
   #geoCounts span,
   .summary p,
@@ -622,10 +613,6 @@
     }
     .metrics span {
       letter-spacing: 0;
-    }
-    .reviewbar {
-      font-size: 11px;
-      gap: 10px;
     }
     .intro .btn {
       padding-inline: 11px;

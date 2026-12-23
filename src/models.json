@@ -1,7 +1,7 @@
 [
   {
     "name": "Kev 4B",
-    "task": "Agent decisions",
+    "decision": true,
     "memory": "8 GB",
     "usd": 500,
     "reward": "25%",
@@ -10,7 +10,7 @@
   },
   {
     "name": "GLiDE 9B",
-    "task": "Long documents",
+    "decision": true,
     "memory": "12 GB",
     "usd": 800,
     "reward": "40%",
@@ -19,7 +19,6 @@
   },
   {
     "name": "Gemma-4 26B A4B",
-    "task": "Fast reasoning",
     "memory": "16 GB",
     "usd": 1000,
     "reward": "55%",
@@ -28,7 +27,7 @@
   },
   {
     "name": "Cerno 27B",
-    "task": "Agent verdicts",
+    "decision": true,
     "memory": "24 GB",
     "usd": 1300,
     "reward": "60%",
@@ -37,7 +36,6 @@
   },
   {
     "name": "Inkling 2 Mini",
-    "task": "Multi-pass reasoning",
     "memory": "32 GB",
     "usd": 1600,
     "reward": "95%",
@@ -46,7 +44,6 @@
   },
   {
     "name": "Qwen4 35B A3B",
-    "task": "Agents and code",
     "memory": "48 GB",
     "usd": 1700,
     "reward": "200%",
@@ -55,7 +52,6 @@
   },
   {
     "name": "Ling 3.2 air",
-    "task": "Long-context analysis",
     "memory": "80 GB",
     "usd": 1900,
     "reward": "350%",
@@ -64,7 +60,6 @@
   },
   {
     "name": "GLM-5.3 Flash",
-    "task": "Complex agent workflows",
     "memory": "96 GB",
     "usd": 2200,
     "reward": "400%",
@@ -72,8 +67,7 @@
     "flag": "--max"
   },
   {
-    "name": "DeepSeek-V4.1 Flash",
-    "task": "Large-scale inference",
+    "name": "DeepSeek-V4.1 Flash 1214",
     "memory": "141 GB",
     "usd": 2500,
     "reward": "1200%",

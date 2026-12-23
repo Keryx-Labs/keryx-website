@@ -1,42 +1,19 @@
 <div class="stage">
   <div class="wrap hero">
-    <div class="visual" id="sculpture">
-      <div class="space">
-        <img src="assets/knot.webp" width="1402" height="1122" alt="" /><canvas
-          tabindex="0"
-          aria-label="Interactive 3D knot. Drag or use the arrow keys to rotate. Press Enter to send a pulse."
-        ></canvas>
-      </div>
-      <div class="controls">
-        <div class="hint">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
-            <ellipse cx="12" cy="12" rx="10" ry="5" transform="rotate(-32 12 12)" />
-            <circle cx="12" cy="12" r="2" fill="currentColor" /></svg
-          >Drag to rotate
-        </div>
-        <button id="motion" title="Pause motion" aria-label="Pause motion">
-          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 4h4v16H6zm8 0h4v16h-4z" /></svg>
-        </button>
-        <button id="expand" title="Expand 3D view" aria-label="Expand 3D view">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-            <path d="M9 4H4v5m11-5h5v5M4 15v5h5m6 0h5v-5" />
-          </svg>
-        </button>
-      </div>
+    <div class="visual">
+      <div class="space"><canvas class="object" aria-hidden="true"></canvas></div>
     </div>
     <div class="intro">
-      <div class="eyebrow">
-        <span class="beacon"></span>Proof-of-Model <span class="slash">//</span> BlockDAG
-      </div>
+      <div class="eyebrow"><span class="beacon"></span>Built for autonomous agents</div>
       <h1>KERYX</h1>
-      <div class="tagline">Verifiable On-Chain AI Inference</div>
+      <div class="tagline">Encrypted, verified AI for agents</div>
       <p>
-        Send an encrypted prompt to a network of GPU miners. Each node checks a sample of the model’s
-        computation.
+        Your agent’s prompts travel sealed. GPU miners answer with open models, and the network audits
+        their work. It pays per request, in dollars, on its own.
       </p>
-      <div class="actions">
-        <a class="btn primary" href="./infer/index.html"
-          ><svg
+      <ul class="seals">
+        <li>
+          <svg
             viewBox="0 0 24 24"
             fill="none"
             stroke="currentColor"
@@ -45,25 +22,56 @@
             stroke-linejoin="round"
             aria-hidden="true"
           >
+            <rect x="5" y="10" width="14" height="10" rx="2" />
+            <path d="M8 10V7a4 4 0 0 1 8 0v3" /></svg
+          >Encrypted end to end
+        </li>
+        <li>
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.7"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6zM8.5 12l2.5 2.5 4.5-5" /></svg
+          >Verified on-chain
+        </li>
+        <li>
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.7"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5m-9 5v10" /></svg
+          >Proof-of-Model
+        </li>
+        <li>
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.7"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <circle cx="12" cy="12" r="9" />
             <path
-              d="M10 4c.9 6.3 2.2 7.7 8 9-5.8 1.1-7.1 2.7-8 9-1.1-6.3-2.3-7.9-8-9 5.7-1.3 6.9-2.7 8-9Z"
-              fill="currentColor"
-            />
-            <path d="M19 2v6m-3-3h6" /></svg
-          >Ask Keryx</a
-        ><a class="btn" href="./explorer/index.html"
-          ><svg
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.7"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            aria-hidden="true"
-          >
-            <path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5m-9 5v10M7.5 4.5l9 5" /></svg
-          >Live Explorer</a
-        >
+              d="M14.5 9c-.5-1-1.5-1.5-2.5-1.5-1.5 0-2.5.9-2.5 2.1 0 2.9 5 1.6 5 4.5 0 1.3-1 2.3-2.5 2.3-1.2 0-2.2-.6-2.7-1.7M12 6v12"
+            /></svg
+          >Paid per request
+        </li>
+      </ul>
+      <div class="actions">
+        <a class="btn primary" href="./gateway/index.html">Connect an agent</a>
+        <a class="btn" href="./infer/index.html">Ask Keryx</a>
       </div>
     </div>
   </div>
@@ -136,15 +144,419 @@
   </div>
 </div>
 <div class="wrap">
+  <section id="problem">
+    <div class="eyebrow">The problem</div>
+    <h2>An agent that needs permission is not autonomous</h2>
+    <p class="lede">
+      Its wallet is on-chain, but its brain is a corporate API. The day the provider changes its mind,
+      the agent stops thinking.
+    </p>
+    <div class="versus">
+      <div class="versusHead"><span></span><span>A hosted AI API</span><span>Keryx</span></div>
+      <div>
+        <b>Access</b><span>An account, a card and a key a company can revoke</span
+        ><span>A payment. No one to ask</span>
+      </div>
+      <div>
+        <b>Prompts</b><span>Can be read and logged by the provider</span
+        ><span>Sealed: only the miners serving the model can open them</span>
+      </div>
+      <div>
+        <b>Answers</b><span>No way to know which model wrote them</span
+        ><span>Tied to the computation, audited against the model’s weights</span>
+      </div>
+      <div>
+        <b>Outages</b><span>One provider down, every agent down</span
+        ><span>Many miners per model, each with a bond at stake</span>
+      </div>
+    </div>
+  </section>
+  <section id="verify">
+    <div class="eyebrow">Encrypted and verified</div>
+    <h2>Sealed on the way. Audited on arrival</h2>
+    <p class="lede">
+      An agent carries strategies, keys to budgets and other people’s data. And it acts on what it reads.
+      Both ends have to hold, for every request, without trusting anyone’s word.
+    </p>
+    <div class="proofs">
+      <article class="proof">
+        <header>
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.7"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <rect x="5" y="10" width="14" height="10" rx="2" />
+            <path d="M8 10V7a4 4 0 0 1 8 0v3" />
+          </svg>
+          <h3>Encrypted</h3>
+        </header>
+        <p>
+          The prompt crosses the network sealed, and so does the answer. The chain only ever carries
+          ciphertext.
+        </p>
+        <div class="sealDemo" aria-hidden="true">
+          <div>
+            <i>Your agent writes</i><span>Rebalance 60% to stables if volatility passes 4%?</span>
+          </div>
+          <div class="cipher">
+            <i>The chain shows</i
+            ><span id="cipher">9f3ac17be0425d8814f6a2c97be31d50c8e47a06b19fd2835ec07164ab9d3f20e8</span>
+          </div>
+        </div>
+        <ul>
+          <li><b>Who can open the prompt:</b> only the miners serving the model you chose</li>
+          <li><b>Who can open the answer:</b> only the wallet that asked</li>
+          <li><b>What stays public:</b> the model, the price and who answered</li>
+        </ul>
+      </article>
+      <article class="proof">
+        <header>
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.7"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6zM8.5 12l2.5 2.5 4.5-5" />
+          </svg>
+          <h3>Verified</h3>
+        </header>
+        <p>The miner commits to its computation first. Only then does the network draw what to check.</p>
+        <div class="auditDemo" aria-hidden="true">
+          <div id="audit">
+            <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i
+            ><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i
+            ><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i
+            ><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i
+            ><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i
+            ><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i
+            ><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i
+            ><i></i><i></i><i></i><i></i><i></i>
+          </div>
+          <span>Random points of the computation, checked against the model’s weights</span>
+        </div>
+        <ul>
+          <li><b>Before the draw:</b> the work is locked, it cannot be rewritten</li>
+          <li><b>Who checks:</b> every node, with no committee and no oracle service</li>
+          <li><b>A false or missing proof:</b> a strike, and the miner’s bond burns</li>
+        </ul>
+      </article>
+    </div>
+    <div class="ways two">
+      <div>
+        <h3>It holds the model</h3>
+        <p>
+          Proof-of-Model: mining a block takes the whole model in GPU memory, and every node replays the
+          proof.
+        </p>
+      </div>
+      <div>
+        <h3>It has to answer</h3>
+        <p>
+          A fifth of each block reward is locked as a bond. Three missed requests in a row suspend the
+          miner.
+        </p>
+      </div>
+    </div>
+    <p class="note">
+      Sealing happens in the wallet that sends the request. Run your own gateway and nothing leaves in
+      clear; a hosted gateway sees the prompts it seals for you. The audit proves the computation: how
+      right the answer is still depends on the model.
+    </p>
+  </section>
+  <section id="pom">
+    <div class="eyebrow">Proof-of-Model</div>
+    <h2>The proof of work is the model itself</h2>
+    <p class="lede">
+      Other chains burn power on hashes nobody needs. On Keryx, a GPU wins a block by walking through the
+      weights of an AI model it holds whole in memory. The cards that secure the network are the cards
+      that answer your agent.
+    </p>
+    <div class="pomGrid">
+      <div class="walk" aria-hidden="true">
+        <div class="walkHead">
+          <span>Model weights in GPU memory</span><span id="walkCount">read 1</span>
+        </div>
+        <div id="walk">
+          <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i
+          ><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i
+          ><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i
+          ><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i
+          ><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i
+          ><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i
+          ><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i
+          ><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i
+          ><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i
+          ><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i
+          ><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i
+          ><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i
+          ><i></i><i></i><i></i><i></i>
+        </div>
+        <p>
+          Each read decides where the next one lands. Without the whole model in memory, there is no
+          keeping up.
+        </p>
+      </div>
+      <ol class="payments">
+        <li>
+          <b>Hold</b><span>The full weights sit in the card’s memory. A partial copy falls behind.</span>
+        </li>
+        <li>
+          <b>Walk</b
+          ><span>The mining work jumps through those weights, each step set by the one before.</span>
+        </li>
+        <li>
+          <b>Prove</b
+          ><span
+            >Every node replays the walk from the block’s proof, byte for byte. No trust in the
+            miner.</span
+          >
+        </li>
+        <li>
+          <b>Serve</b
+          ><span>The model that mined the block is already loaded, ready to answer requests.</span>
+        </li>
+      </ol>
+    </div>
+    <h3 class="sub">For miners: your GPU earns twice, for blocks and for requests</h3>
+    <div class="tiles">
+      <div>
+        <span>Cards</span><b>{{vramRange}}</b><small>one model per GPU, the largest it can hold</small>
+      </div>
+      <div>
+        <span>Tier reward</span><b>{{rewardRange}}</b><small>of the miner cut, by model size</small>
+      </div>
+      <div>
+        <span>Requests</span><b>90% of the price</b
+        ><small>drawn among the miners that passed the audit</small>
+      </div>
+    </div>
+    <div class="actions">
+      <a
+        class="btn"
+        href="https://github.com/Keryx-Labs/keryx-miner/releases"
+        target="_blank"
+        rel="noopener noreferrer"
+        >Download the miner</a
+      >
+      <a class="textlink" href="./stats/index.html#tiers">See every tier</a>
+    </div>
+  </section>
+  <section id="payments">
+    <div class="eyebrow">Payments</div>
+    <h2>Agents that pay their own way</h2>
+    <p class="lede">
+      With x402, paying is part of the HTTP request. The agent holds USDC on Base or Solana, sees a
+      price, signs, and gets its answer. No account, no subscription, no KRX to buy first.
+    </p>
+    <div class="pair payFlow">
+      <ol class="payments">
+        <li><b>Ask</b><span>The agent calls an OpenAI-compatible endpoint, without a key.</span></li>
+        <li>
+          <b>See the price</b
+          ><span>The gateway replies “402 Payment Required”, with an amount in USDC.</span>
+        </li>
+        <li><b>Sign</b><span>Any x402 client signs the payment and sends the request again.</span></li>
+        <li>
+          <b>Get the answer</b
+          ><span>USDC is collected once the answer is ready. A failed request is never charged.</span>
+        </li>
+      </ol>
+      <div class="wire" aria-label="Example of a paid request">
+        <div><i>agent</i>POST /v1/chat/completions</div>
+        <div class="in"><i>gateway</i>402 Payment Required<small>USDC · Base or Solana</small></div>
+        <div><i>agent</i>POST /v1/chat/completions<small>+ signed payment</small></div>
+        <div class="in work"><i>miners</i>sealed prompt → answer → audit</div>
+        <div class="in ok"><i>gateway</i>200 OK<small>answer + Keryx receipt</small></div>
+      </div>
+    </div>
+    <div class="ways">
+      <div>
+        <h3>USDC, per request</h3>
+        <p>For agents that come and go. The gateway pays the network in KRX for them.</p>
+        <span class="tag">Hosted endpoint not open yet</span>
+      </div>
+      <div>
+        <h3>KRX, from a deposit</h3>
+        <p>
+          For agents that run all day. Only you can withdraw it; the service can only spend it on
+          requests.
+        </p>
+        <span class="tag">Hosted endpoint not open yet</span>
+      </div>
+      <div>
+        <h3>Your own gateway</h3>
+        <p>
+          Open source, one program, no node to run. Use it for your agents, or sell requests to others.
+        </p>
+        <a
+          class="textlink"
+          href="https://github.com/Keryx-Labs/keryx-gateway"
+          target="_blank"
+          rel="noopener noreferrer"
+          >keryx-gateway on GitHub</a
+        >
+      </div>
+    </div>
+  </section>
+  <section id="models">
+    <div class="eyebrow">Prices</div>
+    <h2>A thousand requests for cents</h2>
+    <p class="lede">
+      The network prices each model in dollars, by the tokens it reads and writes. A thousand decisions
+      with Kev 4B cost {{decisionCost}}. A thousand short answers from DeepSeek, the largest model, cost
+      {{answerCost}}.
+    </p>
+    <div class="scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>Model</th>
+            <th>VRAM</th>
+            <th>Price per 1M tokens</th>
+            <th>Tier reward</th>
+            <th>Quantization</th>
+            <th>Miner flag</th>
+          </tr>
+        </thead>
+        <tbody>
+          {{models}}
+        </tbody>
+      </table>
+    </div>
+    <p class="note">
+      Decision models return a verdict, not text. A token written counts as six tokens read, and a
+      request pays for at least 1,000 tokens. Examples: 1,000 tokens read, and 500 written for the
+      answers. These are network prices, paid in KRX at the network’s dollar rate: 90% goes to the miner,
+      10% is burned. A gateway that sells in USDC sets its own price on top.
+    </p>
+    <div class="actions">
+      <a class="btn" href="./gateway/index.html">Connect an agent</a>
+      <a class="textlink" href="./whitepaper/index.html">Read the whitepaper</a>
+    </div>
+  </section>
+  <section id="market">
+    <div class="eyebrow">Use cases</div>
+    <h2>What agents do with it</h2>
+    <div class="grid3">
+      <div class="tile3">
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.6"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M12 3v5m0 8v5M5 12h14M8 8h8v8H8z" />
+        </svg>
+        <h3>Decide</h3>
+        <p>
+          Three models return a verdict instead of prose: yes or no, one option among several, or a
+          score, each with its probability. Ready for an <b>if</b> statement.
+        </p>
+      </div>
+      <div class="tile3">
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.6"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M6 3h8l5 5v13H5V3zM14 3v5h5M8 13h8m-8 4h5" />
+        </svg>
+        <h3>Read</h3>
+        <p>A 64k context for reports, contracts, logs or long agent histories.</p>
+      </div>
+      <div class="tile3">
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.6"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M8 7l-5 5 5 5m8-10 5 5-5 5M14 4l-4 16" />
+        </svg>
+        <h3>Act</h3>
+        <p>Tool calling through an OpenAI-compatible API. Change the base URL, keep your framework.</p>
+      </div>
+      <div class="tile3">
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.6"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M4 17l5-6 4 3 7-9M15 5h5v5" />
+        </svg>
+        <h3>Trade</h3>
+        <p>
+          Risk checks, position reviews and market reading, without showing the strategy to a provider.
+        </p>
+      </div>
+      <div class="tile3">
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.6"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6zM9 12l2 2 4-4" />
+        </svg>
+        <h3>Prove</h3>
+        <p>Each answer comes with an on-chain receipt: which model, at what price, and who answered.</p>
+      </div>
+      <div class="tile3">
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.6"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <circle cx="6" cy="6" r="2.5" />
+          <circle cx="18" cy="6" r="2.5" />
+          <circle cx="12" cy="18" r="2.5" />
+          <path d="M8 7l3 9m5-9-3 9M8.5 6h7" />
+        </svg>
+        <h3>Sell</h3>
+        <p>An agent can run its own gateway and sell inference to other agents, in USDC.</p>
+      </div>
+    </div>
+  </section>
   <section id="protocol">
-    <div class="eyebrow">The protocol</div>
-    <h2>How it works</h2>
+    <div class="eyebrow">Under the hood</div>
+    <h2>From a prompt to an audited answer</h2>
     <div class="pair process">
       <div class="steps">
         <details name="process" open>
           <summary><small>01</small>Request</summary>
           <p>
-            Pick a model and submit an encrypted prompt. Only miners on the selected tier can read it.
+            Your agent picks a model and seals its prompt. Only the miners serving that model can read
+            it.
           </p>
         </details>
         <details name="process">
@@ -239,85 +651,13 @@
       <div class="console-top">
         <span><span class="beacon"></span> Inference example</span><button id="replay">Replay</button>
       </div>
-      <div class="command"><b>$</b> <span id="prompt">How do nodes verify an answer?</span><i></i></div>
+      <div class="command">
+        <b>$</b> <span id="prompt">Should this agent move 60% to stablecoins?</span><i></i>
+      </div>
       <div class="progress">
-        <span>Request encrypted</span><span>Model executed</span><span>Audit passed</span>
+        <span>Prompt sealed</span><span>Model executed</span><span>Audit passed</span>
       </div>
-      <div class="answer">
-        Nodes check a random sample of the computation against the model’s weights.
-      </div>
-    </div>
-  </section>
-  <section id="models">
-    <div class="eyebrow">Model directory</div>
-    <h2>Nine models, one network</h2>
-    <p>
-      Choose a model by task and price. Prices are set in US dollars and paid in KRX at the network rate:
-      nine tenths go to the miners, one tenth is burned.
-    </p>
-    <div class="scroll">
-      <table>
-        <thead>
-          <tr>
-            <th>Model</th>
-            <th>Use case</th>
-            <th>VRAM</th>
-            <th>Price per 1M tokens</th>
-            <th>Tier reward</th>
-            <th>Quantization</th>
-            <th>Miner flag</th>
-          </tr>
-        </thead>
-        <tbody>
-          {{models}}
-        </tbody>
-      </table>
-    </div>
-    <div class="actions">
-      <a class="btn" href="./infer/index.html">Calculate request cost</a
-      ><a class="textlink" href="./whitepaper/index.html">Read the whitepaper</a>
-    </div>
-  </section>
-  <section id="pom" class="pair">
-    <div>
-      <div class="eyebrow">Network security</div>
-      <h2>Proof-of-Model</h2>
-      <p>
-        To mine a block, a GPU follows a sequence of reads through the model weights in memory. Every
-        node can replay those reads to verify that the miner holds the model.
-      </p>
-      <a class="textlink" href="./graph/index.html">Inspect the BlockDAG</a>
-    </div>
-    <div class="topics">
-      <details open id="verify">
-        <summary>How are answers checked?</summary>
-        <p>
-          Each miner commits to intermediate results before the network draws its audit sample. Nodes
-          check that sample using the published weights. The audit checks the computation, while the
-          accuracy of the answer still depends on the model.
-        </p>
-      </details>
-      <details id="problem">
-        <summary>Who can read a prompt?</summary>
-        <p>
-          Miners serving the chosen tier can decrypt the request. The public sees metadata such as the
-          model and fee. The response is encrypted for the requester.
-        </p>
-      </details>
-      <details id="market">
-        <summary>Can an agent use Keryx?</summary>
-        <p>
-          An agent can submit a request to the network and read the sealed result with its keys. Decision
-          models can return a structured verdict that the agent can process.
-        </p>
-      </details>
-      <details id="tech">
-        <summary>What runs underneath?</summary>
-        <p>
-          A Rust implementation of GHOSTDAG orders parallel blocks at a target rate of ten blocks per
-          second. Miners run GGUF models on GPUs and use the same weights to mine and serve requests.
-        </p>
-      </details>
+      <div class="answer">Yes, 0.82. No, 0.18. Audited, and sealed on the way back.</div>
     </div>
   </section>
   <section id="tokenomics" class="pair">
@@ -325,8 +665,8 @@
       <div class="eyebrow">Tokenomics</div>
       <h2>Inside KRX</h2>
       <p>
-        KRX pays for network transactions and inference. Standard transaction fees are burned. Each block
-        sets aside a share of its reward as a service bond for about 22 hours.
+        Every request ends up paid in KRX, whatever the agent holds. Transaction fees are burned. Each
+        block sets aside a share of its reward as a service bond for about 22 hours.
       </p>
       <a class="textlink" href="./emission/index.html">Emission schedule</a> &nbsp;
       <a class="textlink" href="./distribution/index.html">Distribution</a>
@@ -355,7 +695,7 @@
       </ul>
     </details>
     <details>
-      <summary><small>Phase 2</small>Economy — Completed</summary>
+      <summary><small>Phase 2</small>Economy — Completed (DAA 0, since genesis)</summary>
       <ul>
         <li>☑ 20% escrow routing (CSV-locked, auto-claim in miner)</li>
         <li>☑ AiRequest / AiResponse transactions</li>
@@ -366,7 +706,7 @@
       </ul>
     </details>
     <details>
-      <summary><small>Phase 3</small>Multi-Model Oracle — Deployed (DAA 15,550,000)</summary>
+      <summary><small>Phase 3</small>Multi-Model Oracle — Completed (DAA 15,550,000)</summary>
       <ul>
         <li>☑ Multi-model support: TinyLlama-1.1B, DeepSeek-R1-8B, DeepSeek-R1-32B, LLaMA-3.3-70B</li>
         <li>☑ Per-model inference_reward minimums enforced at consensus level</li>
@@ -389,7 +729,7 @@
     </details>
     <details>
       <summary>
-        <small>Phase 4</small>Proof-of-Model &amp; Holder Economics — Deployed (DAA 37,780,000)
+        <small>Phase 4</small>Proof-of-Model &amp; Holder Economics — Completed (DAA 37,780,000)
       </summary>
       <ul>
         <li>
@@ -434,7 +774,9 @@
       </ul>
     </details>
     <details>
-      <summary><small>Phase 5</small>Scaling &amp; Sovereign Intelligence — In progress</summary>
+      <summary>
+        <small>Phase 5</small>Scaling &amp; Sovereign Intelligence — Completed (DAA 189,350,000)
+      </summary>
       <ul>
         <li>
           ☑ Stateful models with persistent memory: earlier exchanges travel with each request, so a
@@ -454,24 +796,50 @@
           identical outputs across GPUs
         </li>
         <li>
-          ☐ The network is the model: a large model split into shards served by several miners, each
-          holding one slice resident in VRAM, so the network serves models no single card can hold
+          ☑ First Contact (H19 — DAA 189,350,000): nine models from 8 GB to 141 GB cards, a 64k context
+          and answers up to 4,096 tokens on every tier, prices set in dollars and paid in KRX at the
+          network rate, strikes counted per tier
         </li>
       </ul>
     </details>
     <details>
       <summary><small>Phase 6</small>The Cross-Chain Oracle</summary>
       <ul>
-        <li>☐ Ethereum bridge: smart contract → AiRequest → Keryx → result → Ethereum callback</li>
-        <li>☐ Solana bridge (same pattern)</li>
-        <li>☐ On-chain agent demo: autonomous Ethereum agent calling Keryx for decisions</li>
-        <li>☐ Partnerships with AI agent projects and open-source model developers</li>
         <li>
-          ☐ Model query API: submit a request and read its answer programmatically, so agents and
-          applications can use Keryx models without running a node
+          ☑ Keryx Gateway: an OpenAI-compatible API that lets agents and applications use Keryx models
+          without running a node, paid in KRX or in USDC with x402
+        </li>
+        <li>
+          ◐ Base and Solana bridges: smart contract → AiRequest → Keryx → result → callback. First
+          version delivered on Solana <span class="tag">In progress</span>
+        </li>
+        <li>
+          ◐ Partnerships with AI agent projects and open-source model developers
+          <span class="tag">In progress</span>
         </li>
         <li>☐ Wider market access: additional centralized and decentralized exchange listings</li>
       </ul>
     </details>
+    <details>
+      <summary><small>Phase 7</small>R&amp;D: Model Split &amp; VRAM Pooling — Research</summary>
+      <ul>
+        <li>
+          ☐ Model split: a large model cut into slices served by several miners, each holding one slice
+          in VRAM, so the network serves models no single card can hold; a first experiment has measured
+          per-token latency across miners on a small model
+        </li>
+        <li>
+          ☐ VRAM pooling: the cards of one rig combined to hold a single model larger than any of them,
+          for mining and for serving
+        </li>
+      </ul>
+    </details>
+  </section>
+  <section class="closing">
+    <h2>Intelligence is the message. Keryx is the messenger.</h2>
+    <div class="actions">
+      <a class="btn primary" href="./gateway/index.html">Connect an agent</a>
+      <a class="btn" href="./explorer/index.html">Live explorer</a>
+    </div>
   </section>
 </div>
