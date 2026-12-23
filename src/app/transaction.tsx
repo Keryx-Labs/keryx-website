@@ -325,7 +325,7 @@ function RequestPanel({ tx }: { tx: Transaction }) {
           <Row key={r.responder_pubkey} label="Answered by">
             {r.responder_pubkey}
             <small>
-              {plural(r.response_length, "word")} · {plural(r.body.length / 2, "byte")} sealed ·{" "}
+              {plural(r.body.length / 2, "byte")} sealed ·{" "}
               <a href={`?block=${r.block_hash}`}>block</a>
               {id && (
                 <>
@@ -458,7 +458,6 @@ function AnswerPanel({ tx }: { tx: Transaction }) {
         {answer.responderEscrowHex ?? "Unsigned"}
         {answer.responderEscrowHex && <small>Escrow key that signs the answer</small>}
       </Row>
-      <Row label="Length">{plural(answer.responseLength, "word")}</Row>
       {answer.privateBody && <Row label="Sealed body">{plural(answer.privateBody.length, "byte")}</Row>}
       {sealed &&
         (text !== null ? (
