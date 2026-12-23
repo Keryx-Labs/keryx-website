@@ -43,7 +43,6 @@ function renderPages() {
   const layout = read('layout.html');
   const pages = JSON.parse(read('pages.json'));
   const models = JSON.parse(read('models.json'));
-  const range = (key) => models[0][key].replace(' GB', '') + ' to ' + models.at(-1)[key];
   // Cost in USD of 1,000 requests: a prompt token counts once, an answer token six times.
   const cost = (usd, read, written) =>
     '$' + ((usd * (read + 6 * written)) / 1e8).toFixed(3).replace(/0$/, '');
@@ -97,8 +96,6 @@ function renderPages() {
         models: rows,
         decisionCost: cost(models[0].usd, 1000, 0),
         answerCost: cost(models.at(-1).usd, 1000, 500),
-        vramRange: range('memory'),
-        rewardRange: range('reward'),
         contents: contents(source),
       }),
     });

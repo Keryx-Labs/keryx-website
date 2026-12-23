@@ -1151,10 +1151,6 @@ html:not(.still) .stats #chart svg {
   margin-top: 20px;
   font-size: 0.93rem;
 }
-.sub {
-  margin: 52px 0 0;
-  font-size: 1.15rem;
-}
 @media (max-width: 900px) {
   .pomGrid {
     grid-template-columns: 100%;
