@@ -8,8 +8,6 @@
   const initial = { hash: '24h', ai: '7d', tiers: '24h', chain: 'Payout address' },
     selection = { ...initial };
   const urls = {
-    info: 'info',
-    tip: 'blocks?limit=1&offset=0',
     geo: 'peers/geo',
     peers: 'peers/connected',
     hash: 'hashrate-history',
@@ -60,16 +58,39 @@
         ? fmt(v / 1e9, 3) + ' GH/s'
         : fmt(v / 1e6, 2) + ' MH/s';
   const when = (t) => new Date(t).toISOString().slice(0, 16).replace('T', ' ') + ' UTC';
-  const tiers = [
-    '8 GB · Kev 4B',
-    '12 GB · GLiDE 9B',
-    '16 GB · Gemma-4 26B A4B',
-    '24 GB · Inkling 2 Mini',
-    '32 GB · Qwen3.8 27B TURBO',
-    '80 GB · Ling 3.2 air',
-    '96 GB · GLM-5.3 Flash',
-    '141 GB · DeepSeek-V4.1 Flash',
+  // Card and model of each tier, then its reward in percent of the miner cut.
+  const tiersH18 = [
+    ['8 GB · Kev 4B', 45],
+    ['12 GB · GLiDE 9B', 60],
+    ['16 GB · Gemma-4 26B A4B', 75],
+    ['24 GB · Inkling 2 Mini', 85],
+    ['32 GB · Qwen3.8 27B TURBO', 95],
+    ['80 GB · Ling 3.2 air', 250],
+    ['96 GB · GLM-5.3 Flash', 280],
+    ['141 GB · DeepSeek-V4.1 Flash', 540],
   ];
+  const tiersFirstContact = [
+    ['8 GB · Kev 4B', 25],
+    ['12 GB · GLiDE 9B', 40],
+    ['16 GB · Gemma-4 26B A4B', 55],
+    ['24 GB · Cerno 27B', 60],
+    ['32 GB · Inkling 2 Mini', 95],
+    ['48 GB · Qwen4 35B A3B', 200],
+    ['80 GB · Ling 3.2 air', 350],
+    ['96 GB · GLM-5.3 Flash', 400],
+    ['141 GB · DeepSeek-V4.1 Flash 1214', 1200],
+  ];
+  // Every tier of the lineup live at the end of the period, at 0 when it mined nothing.
+  const tierRows = (d) => {
+    const lineup = d.to_daa >= FIRST_CONTACT_DAA ? tiersFirstContact : tiersH18,
+      mined = new Map(d.tiers.map((t) => [t.tier, t]));
+    return [...new Set([...lineup.keys(), ...mined.keys()])]
+      .sort((a, b) => a - b)
+      .map((tier) => {
+        const [name, reward] = lineup[tier] || ['—'];
+        return { tier, name, reward, blocks: 0, pct: 0, ...mined.get(tier) };
+      });
+  };
   // Chart periods used by the public Stats page. Transition gaps follow its timeline.
   const eras = [
     ['kHeavyHash', 0, Date.UTC(2026, 5, 27) - 1],
@@ -90,11 +111,13 @@
         Low: mh(Math.min(...vals)),
         Average: mh(vals.reduce((a, b) => a + b) / vals.length),
         Peak: mh(Math.max(...vals)),
-      }) +
-      '<div id="chart"></div>' +
-      note(fmt(pts.length) + ' samples · Hover or use the arrow keys to inspect a point.')
+      }) + '<div id="chart"></div>'
     );
   }
+  const flag = (code) =>
+    /^[A-Za-z]{2}$/.test(code)
+      ? String.fromCodePoint(...[...code.toUpperCase()].map((c) => 0x1f1a5 + c.charCodeAt(0)))
+      : '🏴';
   function peerList(d) {
     const list = d.peers.slice().sort((a, b) => b.connected_ms - a.connected_ms),
       n = list.filter((x) => x.outbound).length;
@@ -118,7 +141,7 @@
           .slice(0, expanded.peers ? undefined : 10)
           .map((p) => [
             safe(p.id),
-            safe(p.country || 'Unknown'),
+            '<span class="flag">' + flag(p.country_code) + '</span>' + safe(p.country || 'Unknown'),
             safe((p.user_agent || '').split('/').filter(Boolean)[0] || '—').replace(':', ' '),
             'v' + fmt(p.protocol_version),
             p.ping_ms == null ? '—' : fmt(p.ping_ms) + ' ms',
@@ -130,89 +153,198 @@
       showAll('peers', list.length, 10)
     );
   }
+  const models = {
+    'kev-4b': 'Kev 4B',
+    'glide-9b': 'GLiDE 9B',
+    'gemma-4-26b-a4b': 'Gemma-4 26B A4B',
+    'gemma-4-26b-a4b-iq3m': 'Gemma-4 26B A4B',
+    'cerno-27b': 'Cerno 27B',
+    'inkling-2-mini': 'Inkling 2 Mini',
+    'inkling-2-mini-q6k': 'Inkling 2 Mini',
+    'qwen3.8-27b-turbo': 'Qwen3.8 27B TURBO',
+    'qwen4-35b-a3b': 'Qwen4 35B A3B',
+    'ling-3.2-air': 'Ling 3.2 air',
+    'glm-5.3-flash': 'GLM-5.3 Flash',
+    'deepseek-v4.1-flash': 'DeepSeek-V4.1 Flash',
+    'deepseek-v4.1-flash-1214': 'DeepSeek-V4.1 Flash 1214',
+    'qwen3.5-9b-abliterated': 'Qwen3.5 9B',
+    'glm-4-9b-0414': 'GLM-4 9B',
+    'gemma-4-12b-abliterated': 'Gemma-4 12B',
+    'qwen3.6-27b': 'Qwen3.6 27B',
+    'qwen3.8-27b': 'Qwen3.8 27B',
+    'kimi-linear-48b': 'Kimi-Linear 48B',
+    'deepseek-v4-flash': 'DeepSeek-V4 Flash',
+    'qwen3-8b-abliterated': 'Qwen3 8B',
+    'mistral-7b-v0.3': 'Mistral 7B v0.3',
+  };
+  const modelName = (m) => safe(Object.hasOwn(models, m) ? models[m] : m);
+  const delayHelp =
+    'Time between the block that carries the request and the block that carries its first answer. It is not the wait seen by the requester.';
+  // A request still unanswered after this long will not be: its service window is over.
+  const unansweredAfter = 20 * 60000;
+  const duration = (n) => {
+    if (n == null || n < 60000) return ms(n);
+    const s = Math.round(n / 1000);
+    return s < 3600
+      ? Math.floor(s / 60) + ' min ' + String(s % 60).padStart(2, '0') + ' s'
+      : Math.floor(s / 3600) + ' h ' + String(Math.floor((s % 3600) / 60)).padStart(2, '0') + ' min';
+  };
+  const ago = (n) => {
+    const s = Math.max(0, Math.round(n / 1000)),
+      m = Math.floor(s / 60),
+      h = Math.floor(m / 60);
+    return s < 60
+      ? s + 's ago'
+      : m < 60
+        ? m + 'm ago'
+        : h < 48
+          ? h + 'h ' + (m % 60) + 'm ago'
+          : Math.floor(h / 24) + 'd ago';
+  };
+  const tile = (label, value, sub = '', title = '') =>
+    '<div' +
+    (title ? ' title="' + title + '"' : '') +
+    '><span>' +
+    label +
+    '</span><b>' +
+    value +
+    '</b><small>' +
+    sub +
+    '</small></div>';
+  // Columns of requests, empty periods included so the time axis stays even.
+  function requestColumns(d) {
+    const step = d.bucket_ms,
+      known = new Map(d.buckets.map((b) => [b.bucket_ms, b]));
+    if (!d.buckets.length || !(step > 0)) return '';
+    const oldest = d.buckets[0].bucket_ms,
+      first = d.since_ms > 0 ? Math.min(oldest, Math.floor(d.since_ms / step) * step + step) : oldest,
+      last = Math.floor(d.now_ms / step) * step,
+      list = [];
+    for (let t = first; t <= last && list.length < 400; t += step)
+      list.push(known.get(t) || { bucket_ms: t, requests: 0, answered: 0 });
+    if (list.length < 2) return '';
+    const w = Math.max(260, $('#ai .content').clientWidth),
+      h = 230,
+      left = 34,
+      floor = h - 26,
+      high = Math.max(1, ...list.map((b) => b.requests)),
+      y = (v) => floor - (v / high) * (floor - 12),
+      band = (w - left) / list.length,
+      width = Math.max(1, Math.min(34, band - 2)),
+      every = Math.max(1, Math.ceil(list.length / Math.min(8, Math.floor((w - left) / 75))));
+    const levels =
+      high <= 4 ? Array.from({ length: high + 1 }, (_, i) => i) : [0, Math.ceil(high / 2), high];
+    const label = (t) => timeLabel(t, step < 864e5 ? 864e5 : 7 * 864e5);
+    return (
+      '<div class="readout" aria-live="polite"></div>' +
+      `<svg class="columns" role="img" aria-label="Inference requests over time" viewBox="0 0 ${w} ${h}">` +
+      levels
+        .map(
+          (v) =>
+            `<path d="M${left} ${y(v)}H${w}"/><text x="${left - 9}" y="${y(v) + 4}" text-anchor="end">${v}</text>`,
+        )
+        .join('') +
+      list
+        .map((b, i) => {
+          const x = left + i * band,
+            top = y(b.requests),
+            r = Math.min(4, width / 2, floor - top),
+            from = x + (band - width) / 2;
+          const text = `${label(b.bucket_ms)} UTC · ${fmt(b.requests)} request${b.requests === 1 ? '' : 's'} · ${fmt(b.answered)} answered`;
+          return (
+            `<g data-text="${text}">` +
+            (b.requests
+              ? `<path class="column" d="M${from} ${floor}V${top + r}q0 ${-r} ${r} ${-r}h${width - 2 * r}q${r} 0 ${r} ${r}V${floor}Z"/>`
+              : '') +
+            (i % every === 0
+              ? `<text x="${x + band / 2}" y="${h - 6}" text-anchor="middle">${label(b.bucket_ms)}</text>`
+              : '') +
+            `<rect x="${x}" y="0" width="${band}" height="${floor}" fill="transparent"/></g>`
+          );
+        })
+        .join('') +
+      '</svg>'
+    );
+  }
   function inference(d) {
     const a = d.totals,
-      bs = d.buckets,
-      high = Math.max(1, ...bs.map((b) => b.requests));
-    const bars = bs.length
-      ? '<div class="histogram">' +
-        bs
-          .map(
-            (b) =>
-              '<div title="' +
-              when(b.bucket_ms) +
-              ' · ' +
-              fmt(b.answered) +
-              ' of ' +
-              fmt(b.requests) +
-              ' answered" style="height:' +
-              (100 * b.requests) / high +
-              '%"><i style="height:' +
-              (b.requests ? (100 * b.answered) / b.requests : 0) +
-              '%"></i></div>',
-          )
-          .join('') +
-        '</div><div class="axis"><span>' +
-        when(bs[0].bucket_ms) +
-        '</span><span>' +
-        when(bs.at(-1).bucket_ms) +
-        '</span></div>' +
-        note(
-          'Requests per ' +
-            d.bucket_ms / 3600000 +
-            'h · Peak ' +
-            fmt(high) +
-            ' · Green shows answered requests.',
-        )
-      : '';
-    const byScript = new Map((cache.chain?.by_address?.producers || []).map((p) => [p.key, p.address]));
+      busiest = Math.max(1, ...d.models.map((m) => m.requests));
+    const responder = (m) => {
+      const address = scriptAddress(m.spk);
+      if (!address) return tiny(m.escrow_pubkey || m.spk);
+      return ref('address', address);
+    };
+    const status = (m) => {
+      if (m.answered)
+        return (
+          '<span class="ok">✓ answered' +
+          (m.delay_ms == null ? '' : ' in ' + duration(m.delay_ms)) +
+          '</span>' +
+          (m.sealed_answers > 1 ? ' · ' + fmt(m.sealed_answers) + ' answers' : '')
+        );
+      return m.timestamp_ms != null && d.now_ms - m.timestamp_ms > unansweredAfter
+        ? '✕ unanswered'
+        : '… pending';
+    };
     return (
-      summary({
-        Requests: fmt(a.requests),
-        Answered: fmt(a.answered) + ' · ' + pct(a.answered, a.requests),
-        'Median answer': ms(a.median_delay_ms),
-        Sealed: fmt(a.sealed) + ' · ' + pct(a.sealed, a.requests),
-        'Offered to miners': krx(a.rewards_sompi) + ' KRX',
-        Fees: krx(a.fees_sompi) + ' KRX',
-      }) +
-      bars +
+      '<div class="tiles">' +
+      tile('Requests', fmt(a.requests)) +
+      tile('Answered', pct(a.answered, a.requests), fmt(a.answered) + ' of ' + fmt(a.requests)) +
+      tile(
+        'Median answer time',
+        duration(a.median_delay_ms),
+        'request block to answer block',
+        delayHelp,
+      ) +
+      tile('Sealed requests', pct(a.sealed, a.requests), fmt(a.sealed) + ' end-to-end encrypted') +
+      tile('Offered to miners', krx(a.rewards_sompi) + ' KRX', 'rewards locked by requests') +
+      '</div>' +
+      requestColumns(d) +
+      '<div class="duo"><div>' +
       table(
-        ['Model', 'Requests', 'Answered', 'Share answered', 'Median time', 'Rewards (KRX)'],
+        [
+          'Model',
+          'Requests',
+          'Answered',
+          '<span title="' + delayHelp + '">Median time</span>',
+          'Rewards',
+        ],
         d.models.map((m) => [
-          safe(m.model),
+          '<b>' +
+            modelName(m.model) +
+            '</b><i class="load" style="width:' +
+            (100 * m.requests) / busiest +
+            '%"></i>',
           fmt(m.requests),
-          fmt(m.answered),
           pct(m.answered, m.requests),
-          ms(m.median_delay_ms),
-          krx(m.rewards_sompi),
+          duration(m.median_delay_ms),
+          krx(m.rewards_sompi) + ' KRX',
         ]),
       ) +
-      '<h4>Responders</h4>' +
+      '</div><div>' +
       table(
-        ['Payout address or key', 'Paid answers', 'Share'],
-        d.responders.map((m) => [
-          byScript.get(m.spk) ? ref('address', byScript.get(m.spk)) : tiny(m.spk || m.escrow_pubkey),
-          fmt(m.paid_answers),
-          pct(m.paid_answers, a.answered),
-        ]),
+        [
+          '<span title="Payout address of the responder, or its escrow key when none of its blocks is indexed.">Responder</span>',
+          '<span title="Answers paid a reward. The reward is drawn among the credited answers and counted once minted, about 12 h after the request.">Paid answers</span>',
+          'Share',
+        ],
+        d.responders.map((m) => [responder(m), fmt(m.paid_answers), pct(m.paid_answers, a.answered)]),
       ) +
-      '<h4>Latest requests</h4>' +
+      '</div></div>' +
+      '<div class="latest">' +
       table(
-        ['Time (UTC)', 'Model', 'Reward (KRX)', 'Privacy', 'Status', 'Transaction'],
+        ['Latest requests', 'Model', 'Reward', 'Status', 'Request'],
         d.recent.map((m) => [
-          dateTime(m.timestamp_ms),
-          safe(m.model),
-          krx(m.inference_reward),
-          m.sealed ? 'Sealed · ' + fmt(m.sealed_recipients) + ' miners' : 'Public',
-          m.answered
-            ? 'Answered in ' +
-              ms(m.delay_ms) +
-              (m.sealed ? ' · ' + fmt(m.sealed_answers) + ' answers' : '')
-            : 'Unanswered',
+          m.timestamp_ms == null
+            ? 'DAA ' + fmt(m.daa_score)
+            : '<span title="' + when(m.timestamp_ms) + '">' + ago(d.now_ms - m.timestamp_ms) + '</span>',
+          '<b>' + modelName(m.model) + '</b>',
+          m.inference_reward ? krx(m.inference_reward) + ' KRX' : '—',
+          status(m),
           ref('tx', m.tx_id),
         ]),
       ) +
-      note('Figures use public transaction metadata. Sealed prompts and responses stay encrypted.')
+      '</div>'
     );
   }
   function concentration(data) {
@@ -248,70 +380,124 @@
     );
   }
   const renderers = {
-    info: (d) =>
-      summary({
-        'Current hashrate': mh(d.hashrate_hps),
-        'DAA score': fmt(d.last_daa_score),
-        'Total blocks': fmt(d.total_blocks),
-        Transactions: fmt(d.total_txs),
-        'AI inferences': fmt(d.total_real_inferences),
-        Reward: fmt(d.block_reward_krx, 4) + ' KRX',
-      }),
-    tip: ([b]) =>
-      b
-        ? 'Latest block ' +
-          ref('block', b.hash) +
-          ' · Difficulty ' +
-          fmt(b.difficulty, 2) +
-          ' · Blue score ' +
-          fmt(b.blue_score)
-        : 'No recent block',
     peers: peerList,
     hash: history,
     ai: inference,
     chain: concentration,
-    tiers: (d) =>
-      summary({
-        Blocks: fmt(d.total_blocks),
-        Unclassified: fmt(d.unknown_tier_blocks),
-        'DAA range': fmt(d.since_daa) + ' – ' + fmt(d.to_daa),
-      }) +
-      table(
-        ['Tier', 'Model', 'Blocks', 'Share', 'Distribution'],
-        d.tiers.map((t) => [
-          'T' + fmt(t.tier),
-          tiers[t.tier] || '—',
-          fmt(t.blocks),
-          fmt(t.pct, 2) + '%',
-          bar(t.pct),
-        ]),
-      ),
-    strikes: (d) =>
-      note('Miners active over the last 24 hours and all current suspensions.') +
-      summary({
-        'Active miners': fmt(d.active_miners),
-        'Struck miners': fmt(d.struck_one_miss + d.struck_two_plus),
-        '1 miss': fmt(d.struck_one_miss),
-        '2+ misses': fmt(d.struck_two_plus),
-        Suspended: fmt(d.suspended),
-      }),
+    tiers: (d) => {
+      const rows = tierRows(d),
+        widest = Math.max(1, ...rows.map((t) => t.pct));
+      return (
+        summary({
+          Blocks: fmt(d.total_blocks),
+          'DAA range': fmt(d.since_daa) + ' – ' + fmt(d.to_daa),
+        }) +
+        table(
+          ['Tier', 'Model', 'Blocks', 'Share', 'Distribution', 'Tier reward', 'Reserve'],
+          rows.map((t) => [
+            'T' + fmt(t.tier),
+            t.name,
+            fmt(t.blocks),
+            fmt(t.pct, 2) + '%',
+            bar((100 * t.pct) / widest),
+            t.reward ? fmt(t.reward) + '%' : '—',
+            t.reward ? (t.reward > 100 ? '<b class="on">Receives</b>' : 'Contributes') : '—',
+          ]),
+        )
+      );
+    },
+    strikes: (d) => {
+      const pending = d.suspension_pending || 0,
+        struck = d.struck_one_miss + d.struck_two_plus,
+        lineup = d.virtual_daa_score >= FIRST_CONTACT_DAA ? tiersFirstContact : tiersH18;
+      const cells = [
+        [
+          'Active miners',
+          d.active_miners,
+          '',
+          'Payout addresses that produced at least one of the last 20,000 blocks, about 40 minutes.',
+        ],
+        [
+          'Struck miners',
+          struck,
+          'warn',
+          'Active miners that missed a request of their tier and have not answered one since. Answering any request clears it.',
+        ],
+        [
+          '1 miss',
+          d.struck_one_miss,
+          '',
+          'One miss in a row: part of the pending escrow claims burned. Answering the next request clears it.',
+        ],
+        [
+          '2 misses',
+          d.struck_two_plus,
+          'warn',
+          'Two misses in a row: all pending claims burned. One more miss suspends.',
+        ],
+        [
+          'Pending',
+          pending,
+          'warn',
+          'Three misses in a row: the suspension is pronounced and starts once the third miss is final.',
+        ],
+        [
+          'Suspended',
+          d.suspended,
+          'bad',
+          'All miners currently suspended: the miner cut of their blocks is burned until the suspension ends.',
+        ],
+      ];
+      return (
+        note('Strikes of miners active in the last 24 hours, and all current suspensions.') +
+        '<div class="kpis">' +
+        cells
+          .map(
+            ([label, n, tone, help]) =>
+              `<div title="${help}"><span>${label}</span><b${n > 0 && tone ? ` class="${tone}"` : ''}>${n == null ? '—' : fmt(n)}</b></div>`,
+          )
+          .join('') +
+        '</div>' +
+        (d.tiers || [])
+          .map((t) => {
+            const parts = [
+              [t.suspended, 'suspended', 'bad'],
+              [t.suspension_pending, 'suspension pending', 'warn'],
+              [t.struck_two_plus, 'with 2 misses', 'warn'],
+              [t.struck_one_miss, 'with 1 miss', ''],
+            ].filter(([n]) => n > 0);
+            return (
+              '<div class="strikeTier"><b>T' +
+              fmt(t.tier) +
+              ' · ' +
+              (lineup[t.tier]?.[0].split(' · ')[1] || '—') +
+              '</b><span>' +
+              parts.map(([n, label, tone]) => `<i class="${tone}">${fmt(n)} ${label}</i>`).join('') +
+              '</span></div>'
+            );
+          })
+          .join('')
+      );
+    },
     reserve: (d) => {
       if (!d.active) return note('Tier reserve inactive.');
       const reserve = d.reserve_sompi / 1e8,
         ask = d.ask_average_sompi / 1e8;
       return (
+        note(
+          'Tiers below 100% leave the rest of their miner cut to the reserve. The reserve pays the part above 100% of the larger tiers.',
+        ) +
         summary({
-          Reserve: fmt(reserve, 2) + ' KRX',
-          'Bonus paid': pct(ask ? Math.min(1, reserve / (600 * ask)) : 1),
-          'Average ask per block': fmt(ask, 4) + ' KRX',
-          'DAA score': fmt(d.daa_score),
+          Reserve: fmt(reserve) + ' KRX',
+          'Of the 360,000 KRX cap': pct(reserve, 360000),
+          'Bonus paid at': pct(ask ? Math.min(1, reserve / (600 * ask)) : 1),
+          'Average bonus per block': fmt(ask, 4) + ' KRX',
         }) +
         bar(reserve / 3600) +
         note(
-          pct(reserve, 360000) +
-            ' of the 360,000 KRX cap. A balance of ' +
-            fmt(ask * 600, 2) +
-            ' KRX covers 600 average bonuses. Excess above the cap is burned.',
+          'Bonuses are paid in full above ' +
+            fmt(ask * 600) +
+            ' KRX, 600 blocks of the average bonus. Inflow above the cap is burned.',
         )
       );
     },
@@ -339,14 +525,16 @@
       atlas.update(data);
       return;
     }
-    const el = $(['info', 'tip'].includes(k) ? '#' + k : '#' + k + ' .content');
+    const el = $('#' + k + ' .content');
     const left = [...el.querySelectorAll('.scroll')].map((e) => e.scrollLeft);
     let before = '';
     if (k === 'hash' && selection.hash === 'History') {
       const [label, from, to] = eras[era];
-      data = { points: data.points.filter((p) => p.timestamp_ms >= from && p.timestamp_ms <= to) };
+      // A kHeavyHash bucket reaching past the end of its era averages in the collapse that follows.
+      const end = (p, i) => (era === 0 ? (data.points[i + 1] ?? p) : p).timestamp_ms;
+      data = { points: data.points.filter((p, i) => p.timestamp_ms >= from && end(p, i) <= to) };
       before =
-        '<label id="eraLabel" for="era">Protocol era</label><select id="era">' +
+        '<label id="eraLabel" for="era">Algorithm</label><select id="era">' +
         eras
           .map(
             ([v], i) =>
@@ -354,7 +542,7 @@
           )
           .join('') +
         '</select>' +
-        note('Each era uses a different proof of work. The chart excludes transition windows.');
+        note('Hashrates of different algorithms are not comparable. Transition windows are left out.');
     }
     el.innerHTML = before + renderers[k](data);
     if (before)
@@ -371,9 +559,9 @@
         chart(
           data.points.map((p) => [when(p.timestamp_ms), p.hashrate_hps / divisor]),
           divisor === 1e12 ? 'TH/s' : 'MH/s',
+          data.points.map((p) => p.timestamp_ms),
         );
     }
-    if (k === 'chain' && cache.ai) render('ai');
   }
   function select(k, v) {
     selection[k] = v;
@@ -381,6 +569,14 @@
       b.setAttribute('aria-pressed', String(b.textContent === v)),
     );
   }
+  $('#ai .content').onpointermove = (e) => {
+    const line = $('#ai .readout');
+    if (line) line.textContent = e.target.closest('.columns g')?.dataset.text || '';
+  };
+  $('#ai .content').onpointerleave = () => {
+    const line = $('#ai .readout');
+    if (line) line.textContent = '';
+  };
   for (const [k, values] of Object.entries(tabs)) {
     const box = $('#' + k + ' .options');
     for (const v of values) {
@@ -428,8 +624,7 @@
       if (n === revision[k] && section) section.removeAttribute('aria-busy');
     }
     if (n !== revision[k]) return;
-    const name = (key) =>
-      $('#' + key + ' h3')?.textContent || { geo: 'Globe', info: 'Overview', tip: 'Latest block' }[key];
+    const name = (key) => $('#' + key + ' :is(h3, h4)')?.textContent || { geo: 'Globe' }[key];
     $('#status').textContent = errors.size
       ? 'Saved data · ' + sample.date + ' · ' + [...errors].map(name).join(', ')
       : '';

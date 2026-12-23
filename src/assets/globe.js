@@ -140,8 +140,8 @@ const atlas = (() => {
       gradient(xx - r * 0.44, yy - r * 0.6, r * 1.62, [
         [0, '#0d5728'],
         [0.33, '#083b1d'],
-        [0.7, '#061b24'],
-        [1, '#02080e'],
+        [0.7, '#06210f'],
+        [1, '#020a05'],
       ]),
       '#49c073',
     );
@@ -178,11 +178,15 @@ const atlas = (() => {
       if (z <= 0) continue;
       points.push({ x, y, n });
       if (!n.connected) {
-        ctx.moveTo(x + 1.6, y);
-        ctx.arc(x, y, 1.6, 0, PI * 2);
+        ctx.moveTo(x + 2.3, y);
+        ctx.arc(x, y, 2.3, 0, PI * 2);
       }
     }
-    ctx.fillStyle = '#68b8ffdc';
+    // A dark ring keeps these apart from the land dots.
+    ctx.strokeStyle = '#03140a';
+    ctx.lineWidth = 2.4;
+    ctx.stroke();
+    ctx.fillStyle = '#52cf62';
     ctx.fill();
     for (const { x, y, n } of points) {
       if (!n.connected) continue;

@@ -1,0 +1,5 @@
+twemoji-flags.woff2: country flags from Twemoji.
+Graphics copyright 2020 Twitter, Inc and other contributors, licensed under CC-BY 4.0:
+https://creativecommons.org/licenses/by/4.0/
+Font subset distributed by country-flag-emoji-polyfill (MIT):
+https://github.com/talkjs/country-flag-emoji-polyfill
