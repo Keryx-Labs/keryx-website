@@ -213,10 +213,6 @@
   padding-top: 4px;
   border-top: var(--line);
 }
-#tiers td .on {
-  font-weight: 600;
-  color: var(--mx-bright);
-}
 .shareRing {
   display: grid;
   grid-template-columns: 230px minmax(0, 1fr);

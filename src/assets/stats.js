@@ -58,27 +58,27 @@
         ? fmt(v / 1e9, 3) + ' GH/s'
         : fmt(v / 1e6, 2) + ' MH/s';
   const when = (t) => new Date(t).toISOString().slice(0, 16).replace('T', ' ') + ' UTC';
-  // Card and model of each tier, then its reward in percent of the miner cut.
+  // Card and model of each tier.
   const tiersH18 = [
-    ['8 GB · Kev 4B', 45],
-    ['12 GB · GLiDE 9B', 60],
-    ['16 GB · Gemma-4 26B A4B', 75],
-    ['24 GB · Inkling 2 Mini', 85],
-    ['32 GB · Qwen3.8 27B TURBO', 95],
-    ['80 GB · Ling 3.2 air', 250],
-    ['96 GB · GLM-5.3 Flash', 280],
-    ['141 GB · DeepSeek-V4.1 Flash', 540],
+    '8 GB · Kev 4B',
+    '12 GB · GLiDE 9B',
+    '16 GB · Gemma-4 26B A4B',
+    '24 GB · Inkling 2 Mini',
+    '32 GB · Qwen3.8 27B TURBO',
+    '80 GB · Ling 3.2 air',
+    '96 GB · GLM-5.3 Flash',
+    '141 GB · DeepSeek-V4.1 Flash',
   ];
   const tiersFirstContact = [
-    ['8 GB · Kev 4B', 25],
-    ['12 GB · GLiDE 9B', 40],
-    ['16 GB · Gemma-4 26B A4B', 55],
-    ['24 GB · Cerno 27B', 60],
-    ['32 GB · Inkling 2 Mini', 95],
-    ['48 GB · Qwen4 35B A3B', 200],
-    ['80 GB · Ling 3.2 air', 350],
-    ['96 GB · GLM-5.3 Flash', 400],
-    ['141 GB · DeepSeek-V4.1 Flash 1214', 1200],
+    '8 GB · Kev 4B',
+    '12 GB · GLiDE 9B',
+    '16 GB · Gemma-4 26B A4B',
+    '24 GB · Cerno 27B',
+    '32 GB · Inkling 2 Mini',
+    '48 GB · Qwen4 35B A3B',
+    '80 GB · Ling 3.2 air',
+    '96 GB · GLM-5.3 Flash',
+    '141 GB · DeepSeek-V4.1 Flash 1214',
   ];
   // Every tier of the lineup live at the end of the period, at 0 when it mined nothing.
   const tierRows = (d) => {
@@ -86,10 +86,7 @@
       mined = new Map(d.tiers.map((t) => [t.tier, t]));
     return [...new Set([...lineup.keys(), ...mined.keys()])]
       .sort((a, b) => a - b)
-      .map((tier) => {
-        const [name, reward] = lineup[tier] || ['—'];
-        return { tier, name, reward, blocks: 0, pct: 0, ...mined.get(tier) };
-      });
+      .map((tier) => ({ tier, name: lineup[tier] || '—', blocks: 0, pct: 0, ...mined.get(tier) }));
   };
   // Chart periods used by the public Stats page. Transition gaps follow its timeline.
   // The last entry is the API period with a series of its own, finer than the all-time one.
@@ -109,7 +106,6 @@
     return (
       summary({
         'Latest sample': mh(vals.at(-1)),
-        Low: mh(Math.min(...vals)),
         Average: mh(vals.reduce((a, b) => a + b) / vals.length),
         Peak: mh(Math.max(...vals)),
       }) + '<div id="chart"></div>'
@@ -369,15 +365,13 @@
           'DAA range': fmt(d.since_daa) + ' – ' + fmt(d.to_daa),
         }) +
         table(
-          ['Tier', 'Model', 'Blocks', 'Share', 'Distribution', 'Tier reward', 'Reserve'],
+          ['Tier', 'Model', 'Blocks', 'Share', 'Distribution'],
           rows.map((t) => [
             'T' + fmt(t.tier),
             t.name,
             fmt(t.blocks),
             fmt(t.pct, 2) + '%',
             bar((100 * t.pct) / widest),
-            t.reward ? fmt(t.reward) + '%' : '—',
-            t.reward ? (t.reward > 100 ? '<b class="on">Receives</b>' : 'Contributes') : '—',
           ]),
         )
       );
@@ -446,7 +440,7 @@
               '<div class="strikeTier"><b>T' +
               fmt(t.tier) +
               ' · ' +
-              (lineup[t.tier]?.[0].split(' · ')[1] || '—') +
+              (lineup[t.tier]?.split(' · ')[1] || '—') +
               '</b><span>' +
               parts.map(([n, label, tone]) => `<i class="${tone}">${fmt(n)} ${label}</i>`).join('') +
               '</span></div>'
@@ -481,7 +475,6 @@
       summary({
         'Active miners': fmt(d.active_miners),
         'On probation': fmt(d.probation),
-        Unknown: fmt(d.unknown),
       }) +
       note('Reward applied to each active miner’s most recent block.') +
       table(
