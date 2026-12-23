@@ -38,70 +38,7 @@
     <span id="streamLabel"></span><span id="lastTick"></span
     ><button class="btn" id="hold">Pause feed</button>
   </div>
-  <div class="metrics">
-    <div>
-      <span
-        ><svg
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="1.7"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          aria-hidden="true"
-        >
-          <path d="m12 2 10 5-10 5L2 7zM2 12l10 5 10-5M2 17l10 5 10-5" /></svg
-        >DAA Score</span
-      ><strong data-stat="daa">—</strong> <small></small>
-    </div>
-    <div>
-      <span
-        ><svg
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="1.7"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          aria-hidden="true"
-        >
-          <path d="M2 12h5l3-9 4.5 18 3-9H22" /></svg
-        >Network Hashrate</span
-      ><strong data-stat="hashrate">—</strong> <small>MH/s</small>
-    </div>
-    <div>
-      <span
-        ><svg
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="1.7"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          aria-hidden="true"
-        >
-          <rect x="5" y="5" width="14" height="14" rx="3" />
-          <path d="M9 2v3m6-3v3m0 14v3m-6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3M9 9h6v6H9z" /></svg
-        >AI Inferences</span
-      ><strong data-stat="ai">—</strong> <small></small>
-    </div>
-    <div>
-      <span
-        ><svg
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="1.7"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          aria-hidden="true"
-        >
-          <circle cx="12" cy="12" r="9" />
-          <path d="M10 8v8m5-8-4 4 4 4" /></svg
-        >Block Reward</span
-      ><strong data-stat="reward">—</strong> <small>KRX</small>
-    </div>
-  </div>
+  <div id="supply"></div>
   <div class="source" id="source" role="status"></div>
   <div class="feedPair">
     <div class="panel">
@@ -116,9 +53,5 @@
       <div id="transactions">Loading…</div>
     </div>
   </div>
-  <div id="supply"></div>
-  <noscript
-    >Please enable JavaScript or visit the
-    <a href="https://keryx-labs.com/explorer">original service</a>.</noscript
-  >
+  <noscript>Please enable JavaScript.</noscript>
 </div>

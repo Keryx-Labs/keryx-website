@@ -31,6 +31,11 @@ const highlights = (id, data) =>
       '</div>',
   );
 const route = (key, val) => '../detail/index.html?' + key + '=' + encodeURIComponent(val);
+// Badge naming a known address, on the pages that load the names.
+const nameTag = (address) => {
+  const name = typeof addressLabel === 'function' && addressLabel(address);
+  return name ? ' <span class="tag">' + safe(name) + '</span>' : '';
+};
 const ref = (key, val) =>
   val
     ? '<a href="' +
@@ -41,8 +46,11 @@ const ref = (key, val) =>
       safe(val.slice(0, 14)) +
       '…' +
       safe(val.slice(-8)) +
-      '</a>'
+      '</a>' +
+      (key === 'address' ? nameTag(val) : '')
     : '—';
+const full = (key, val) =>
+  '<a href="' + route(key, val) + '">' + safe(val) + '</a>' + (key === 'address' ? nameTag(val) : '');
 const krx = (sompi) => fmt(sompi / 1e8, 8);
 const dateTime = (t) => new Date(t).toLocaleString('en-GB', { timeZone: 'UTC', hour12: false });
 const blocksTable = (rows) =>
@@ -56,15 +64,30 @@ const blocksTable = (rows) =>
       dateTime(b.timestamp_ms),
     ]),
   );
+// What a transaction is. An AI answer and a part of a long prompt spend nothing, as a coinbase,
+// so the shape of their payload tells them apart.
+function txKind(t) {
+  const hex = t.payload_hex || '',
+    size = hex.length / 2;
+  if (!t.is_coinbase) return size >= 52 ? 'request' : 'transfer';
+  if (t.outputs_count) return 'coinbase';
+  const signed = size === 78 || size === 174 || (size > 174 && hex.startsWith('80', 348));
+  if (signed && hex.startsWith('1220', 80)) return 'answer';
+  // A coinbase payload opens with a 64-bit score, whose upper half is zero.
+  return size > 33 && !hex.startsWith('00000000', 8) ? 'part' : 'coinbase';
+}
+const txNames = {
+  transfer: 'Transfer',
+  coinbase: 'Coinbase',
+  request: 'AI request',
+  answer: 'AI answer',
+  part: 'AI request part',
+};
+const txType = (t) => txNames[txKind(t)];
 const txTable = (rows) =>
   table(
     ['Transaction ID', 'Block', 'Type', 'Amount (KRX)'],
-    rows.map((t) => [
-      ref('tx', t.tx_id),
-      ref('block', t.block_hash),
-      t.is_coinbase ? 'Coinbase' : 'Transfer',
-      krx(t.total_out_sompi),
-    ]),
+    rows.map((t) => [ref('tx', t.tx_id), ref('block', t.block_hash), txType(t), krx(t.total_out_sompi)]),
   );
 let index = 0,
   paused = false,
@@ -133,6 +156,8 @@ if (page !== 'stats')
         load();
       }),
   );
+let emissionInfo = null,
+  allPeriods = false;
 async function load() {
   const request = ++seq;
   let saved = false;
@@ -151,12 +176,19 @@ async function load() {
     if (page === 'distribution') {
       const [info, r] = await Promise.all([
         data('info', 'info'),
-        data('richlist?limit=50&offset=' + index * 50, index === 0 ? 'richlist' : undefined),
+        // The first page also carries the top 100 of the supply chart.
+        data(
+          'richlist?limit=' + (index ? 50 : 100) + '&offset=' + index * 50,
+          index === 0 ? 'richlist' : undefined,
+        ),
       ]);
       if (request !== seq) return;
       if (saved && index > 0) throw Error();
-      const rich = saved ? records.richlist : r,
-        total = (saved ? snapshot.info : info).total_supply_krx;
+      const list = saved ? records.richlist : r,
+        rich = { ...list, entries: list.entries.slice(0, 50) },
+        supply = saved ? snapshot.info : info,
+        total = supply.total_supply_krx;
+      if (!index) supplySplit(list, supply);
       highlights('#highlights', {
         'Addresses with balance': fmt(rich.total_addresses),
         'Mined KRX': fmt(total),
@@ -182,8 +214,13 @@ async function load() {
         new CustomEvent('series', { detail: rich.entries.map((e) => e.balance_sompi / top) }),
       );
       pager(saved ? 1 : Math.ceil(rich.total_addresses / 50));
-    } else if (page === 'emission') emission();
-    else if (page === 'detail') await detail();
+    } else if (page === 'emission') {
+      const info = emissionInfo || (await data('info', 'info'));
+      if (request !== seq) return;
+      // Kept between the views and pages of the schedule.
+      if (!saved) emissionInfo = info;
+      emission(info);
+    } else if (page === 'detail') await detail();
     displayedIndex = index;
     if (saved)
       statusBox.textContent =
@@ -207,19 +244,30 @@ window.addEventListener('resize', () => {
     if (redraw) redraw();
   }, 120);
 });
-function chart(points, unit) {
-  redraw = () => chart(points, unit);
+// UTC label of a time axis covering `span` milliseconds.
+function timeLabel(ms, span) {
+  const day = { month: 'short', day: 'numeric' },
+    hour = { hour: '2-digit', minute: '2-digit', hour12: false };
+  const parts = span < 1.5 * 864e5 ? hour : span < 4 * 864e5 ? { ...day, ...hour } : day;
+  return new Date(ms).toLocaleString('en-US', { ...parts, timeZone: 'UTC' });
+}
+// `times`: timestamp of each point, for a dated axis. `second`: a dashed series { values, label, main }.
+function chart(points, unit, times, second) {
+  redraw = () => chart(points, unit, times, second);
   const target = $('#chart');
   const w = Math.max(target.clientWidth, 260),
     h = 245,
     offset = 64;
   const vals = points.map((p) => p[1]),
-    low = Math.min(...vals),
-    high = Math.max(...vals),
+    low = Math.min(...vals, ...(second?.values || [])),
+    high = Math.max(...vals, ...(second?.values || [])),
     range = high - low || 1;
   const x = (i) => offset + (i * (w - offset - 6)) / Math.max(1, points.length - 1);
   const y = (v) => 14 + ((high - v) / range) * (h - 36);
-  const path = vals.map((v, i) => (i ? 'L' : 'M') + x(i).toFixed(2) + ' ' + y(v).toFixed(2)).join('');
+  const trace = (list) =>
+    list.map((v, i) => (i ? 'L' : 'M') + x(i).toFixed(2) + ' ' + y(v).toFixed(2)).join('');
+  const path = trace(vals),
+    dashed = second ? `<path class="second" d="${trace(second.values)}"/>` : '';
   let grid = '';
   for (let i = 0; i < 5; i++) {
     const v = high - (i * range) / 4;
@@ -236,7 +284,19 @@ function chart(points, unit) {
       fmt(v, 2) +
       '</text>';
   }
-  target.innerHTML = `<svg role="img" aria-label="${unit} over time" viewBox="0 0 ${w} ${h}"><defs><linearGradient id="area" x2="0" y2="1"><stop stop-color="#51f27c" stop-opacity=".28"/><stop offset="1" stop-color="#51f27c" stop-opacity=".01"/></linearGradient></defs>${grid}<path fill="url(#area)" d="${path} V${h - 22} H${offset}Z"/><path stroke="#30ff67" stroke-width="2" fill="none" d="${path}"/><circle fill="#51f27c" r="4" cx="${x(vals.length - 1)}" cy="${y(vals.at(-1))}"/></svg><div class="head note"><span>${points[0][0]}</span><span>${points.at(-1)[0]}</span></div><div class="note" role="status"></div>`;
+  const ticks = times && times.length > 1 ? Math.min(times.length, 6, Math.floor((w - offset) / 95)) : 0;
+  for (let i = 0; i < ticks; i++) {
+    const at = Math.round((i * (times.length - 1)) / (ticks - 1));
+    grid +=
+      `<path stroke="#27382d" d="M${x(at)} 14V${h - 22}"/>` +
+      `<text x="${x(at)}" y="${h - 4}" text-anchor="${i === ticks - 1 ? 'end' : i ? 'middle' : 'start'}">` +
+      timeLabel(times[at], times.at(-1) - times[0]) +
+      '</text>';
+  }
+  const ends = ticks
+    ? ''
+    : `<div class="head note"><span>${points[0][0]}</span><span>${points.at(-1)[0]}</span></div>`;
+  target.innerHTML = `<svg role="img" aria-label="${unit} over time" viewBox="0 0 ${w} ${h}"><defs><linearGradient id="area" x2="0" y2="1"><stop stop-color="#51f27c" stop-opacity=".28"/><stop offset="1" stop-color="#51f27c" stop-opacity=".01"/></linearGradient></defs>${grid}<path fill="url(#area)" d="${path} V${h - 22} H${offset}Z"/><path stroke="#30ff67" stroke-width="2" fill="none" d="${path}"/>${dashed}<circle fill="#51f27c" r="4" cx="${x(vals.length - 1)}" cy="${y(vals.at(-1))}"/></svg>${ends}<div class="note" role="status"></div>`;
   const svg = target.querySelector('svg');
   let selected = vals.length - 1;
   svg.setAttribute('tabindex', '0');
@@ -251,7 +311,14 @@ function chart(points, unit) {
     const dot = svg.querySelector('circle');
     dot.setAttribute('cx', x(i));
     dot.setAttribute('cy', y(vals[i]));
-    target.lastElementChild.textContent = points[i][0] + ' · ' + fmt(vals[i], 4) + ' ' + unit;
+    target.lastElementChild.textContent =
+      points[i][0] +
+      ' · ' +
+      (second ? second.main + ' ' : '') +
+      fmt(vals[i], 4) +
+      ' ' +
+      unit +
+      (second ? ' · ' + second.label + ' ' + fmt(second.values[i], 4) + ' ' + unit : '');
   }
   svg.onpointermove = (e) =>
     highlight(
@@ -269,7 +336,71 @@ function chart(points, unit) {
   document.dispatchEvent(new CustomEvent('series', { detail: vals }));
   highlight(vals.length - 1);
 }
-function emission() {
+// Ring and bars splitting the mined supply between ranks, escrow and burn.
+function supplySplit(list, info) {
+  const total = info.total_supply_krx,
+    count = list.entries.length,
+    held = (from, to) => list.entries.slice(from, to).reduce((s, e) => s + e.balance_sompi, 0) / 1e8;
+  const parts = [
+    ['#1', held(0, 1), '#33ff8b'],
+    ['#2–10', held(1, 10), '#14f576'],
+    ['#11–50', held(10, 50), '#10c65f'],
+    ['#51–100', held(50, 100), '#0f994b'],
+    ['Others', total - held(0, count) - info.total_escrow_krx - info.burned_krx, '#0e7139'],
+    ['Escrow', info.total_escrow_krx, '#1d5a38'],
+    ['Burned', info.burned_krx, '#33463a'],
+  ]
+    .filter(([, krx]) => krx > 0)
+    .map(([label, krx, color]) => ({ label, krx, color, share: krx / total }));
+  if (!(total > 0) || !parts.length) return;
+  const at = (turn, r) =>
+    (90 + r * Math.sin(turn * 2 * Math.PI)).toFixed(3) +
+    ' ' +
+    (90 - r * Math.cos(turn * 2 * Math.PI)).toFixed(3);
+  let turn = 0;
+  const ring = parts.map((p, i) => {
+    const from = turn,
+      to = (turn += Math.min(p.share, 0.9999)),
+      large = p.share > 0.5 ? 1 : 0;
+    return `<path data-part="${i}" fill="${p.color}" d="M${at(from, 86)}A86 86 0 ${large} 1 ${at(to, 86)}L${at(to, 54)}A54 54 0 ${large} 0 ${at(from, 54)}Z"/>`;
+  });
+  const box = $('#supplySplit .shareRing');
+  box.innerHTML =
+    '<svg viewBox="0 0 180 180" role="img" aria-label="Split of the mined supply">' +
+    ring.join('') +
+    '<text x="90" y="88"></text><text x="90" y="106"></text></svg><div>' +
+    parts
+      .map(
+        (p, i) =>
+          `<div class="shareRow" data-part="${i}"><i style="background:${p.color}"></i><span>${p.label}</span>` +
+          `<div class="barTrack"><i style="width:${100 * p.share}%;background:${p.color}"></i></div>` +
+          `<em>${fmt(p.krx)} KRX</em><b>${(100 * p.share).toFixed(2)}%</b></div>`,
+      )
+      .join('') +
+    '</div>';
+  const [name, value] = box.querySelectorAll('text');
+  const show = (i) => {
+    name.textContent = i == null ? 'Mined' : parts[i].label;
+    value.textContent = i == null ? fmt(total / 1e6, 1) + ' M' : (100 * parts[i].share).toFixed(2) + '%';
+    box
+      .querySelectorAll('[data-part]')
+      .forEach((e) => e.classList.toggle('dim', i != null && Number(e.dataset.part) !== i));
+    document.dispatchEvent(new CustomEvent('share', { detail: i }));
+  };
+  box.onpointerover = (e) => {
+    const part = e.target.closest('[data-part]');
+    show(part ? Number(part.dataset.part) : null);
+  };
+  box.onpointerleave = () => show(null);
+  show(null);
+  document.dispatchEvent(new CustomEvent('shares', { detail: parts.map((p) => p.share) }));
+  $('#supplySplit').hidden = false;
+}
+function emission(info) {
+  const genesis = 1778425200000,
+    monthMs = 2629800000,
+    // Days of downtime since genesis, which push every later date back.
+    downtime = 3 * 864e5;
   let total = 0;
   const months = [],
     years = [];
@@ -279,29 +410,128 @@ function emission() {
     const rate = atomic / 1e8,
       amount = rate * 2629800;
     total += amount;
-    const month = { rate, block: Math.ceil(atomic / 10) / 1e8, amount, total };
+    const month = {
+      rate,
+      block: Math.ceil(atomic / 10) / 1e8,
+      amount,
+      total,
+      start: genesis + (m ? downtime + m * monthMs : 0),
+    };
     months.push(month);
     if (m % 12 === 0) years.push({ ...month, amount: 0 });
     years.at(-1).amount += amount;
     years.at(-1).total = total;
   }
-  highlights('#highlights', {
-    'Main phase': fmt(total) + ' KRX',
-    'Initial rate': '5.4 KRX / block',
-    'Block target': '10 blocks / s',
-    Duration: months.length + ' months',
-  });
-  const tokens = active('.panel') === 'Total mined';
+  const mined = info.total_supply_krx,
+    burnShare = mined > 0 ? info.burned_krx / mined : 0,
+    kept = 1 - burnShare,
+    billion = (v) => fmt(v / 1e9, 3) + ' B';
+  const tile = (label, value, sub) =>
+    '<div><span>' + label + '</span><b>' + value + '</b><small>' + sub + '</small></div>';
+  write(
+    '#highlights',
+    '<div class="tiles">' +
+      tile('Max supply', '~' + billion(total * kept) + ' KRX', 'projected net of burns') +
+      tile('Total emission', billion(total) + ' KRX', 'gross, over ' + years.length + ' years') +
+      tile(
+        'Burned so far',
+        fmt(100 * burnShare, 1) + '%',
+        billion(info.burned_krx) + ' of ' + billion(mined) + ' mined',
+      ) +
+      tile('Circulating', billion(info.circulating_supply_krx) + ' KRX', 'mined minus burned') +
+      tile(
+        'Block reward',
+        fmt(info.block_reward_krx, 4) + ' KRX',
+        fmt(info.block_reward_krx * 10, 2) + ' KRX per second',
+      ) +
+      tile('Halving', 'every 4 years', 'lowered a little every month') +
+      '</div>',
+  );
+  const tokens = active('.panel') === 'Total mined',
+    shown = years.slice(0, 48),
+    totals = [0, ...shown.map((v) => v.total / 1e9)];
   chart(
-    years.map((v, i) => ['Year ' + (i + 1), tokens ? v.total / 1e9 : v.rate]),
+    tokens
+      ? totals.map((v, i) => [i ? 'End of year ' + i : 'Genesis', v])
+      : shown.map((v, i) => ['Year ' + (i + 1), v.rate]),
     tokens ? 'billion KRX' : 'KRX/s',
+    undefined,
+    tokens ? { main: 'mined', label: 'net of burns', values: totals.map((v) => v * kept) } : undefined,
+  );
+  write(
+    '#legend',
+    tokens
+      ? '<span class="mined">Mined</span><span class="net">Net of burns, if ' +
+          fmt(100 * burnShare, 1) +
+          '% keeps being burned as so far</span>'
+      : '',
+  );
+  write(
+    '#milestones',
+    [1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 30, 50]
+      .map((y) => {
+        const share = (100 * years[y - 1].total) / total;
+        return `<div title="Year ${y}: ${billion(years[y - 1].total)} KRX mined, ${billion(years[y - 1].total * kept)} net of burns"><b>${fmt(share)}%</b><i style="height:${share}%"><u style="height:${100 * kept}%"></u></i><span>Y${y}</span></div>`;
+      })
+      .join(''),
   );
   const annual = $$('.options [aria-pressed=true]')[1].textContent === 'Yearly';
   const rows = annual ? years : months,
-    first = index * 12;
+    brief = annual ? 15 : 36,
+    shownRows = allPeriods ? rows : rows.slice(0, brief);
+  const date = (t) =>
+    new Date(t).toLocaleDateString('en-US', { timeZone: 'UTC', month: 'short', year: 'numeric' });
+  const cells = (list) => '<tr>' + list.map((v) => '<td>' + v + '</td>').join('') + '</tr>';
+  const divider = (text, halving) =>
+    `<tr class="divider${halving ? ' halving' : ''}"><td colspan="8">${text}</td></tr>`;
+  // Years are grouped by halving, months by year.
+  const heading = (at) => {
+    const halving = at / (annual ? 4 : 48);
+    if (Number.isInteger(halving))
+      return divider(
+        halving
+          ? `Halving ${halving} · ${annual ? `years ${at + 1} to ${at + 4}` : `year ${at / 12 + 1}`} · ${fmt(rows[at].rate, 8)} KRX per second`
+          : annual
+            ? 'Genesis · years 1 to 4'
+            : 'Genesis · year 1',
+        true,
+      );
+    return !annual && at % 12 === 0 ? divider('Year ' + (at / 12 + 1)) : '';
+  };
+  const body = shownRows
+    .map(
+      (r, at) =>
+        heading(at) +
+        cells([
+          at + 1,
+          date(r.start),
+          fmt(r.rate, 8),
+          fmt(r.block, 8),
+          fmt(r.amount),
+          fmt(r.total),
+          fmt(r.total * kept),
+          fmt((100 * r.total) / total, annual ? 2 : 3) + '%',
+        ]),
+    )
+    .join('');
+  const tail =
+    divider(
+      `Tail emission · after ${new Date(genesis + downtime + months.length * monthMs).getUTCFullYear()}`,
+      true,
+    ) +
+    cells([
+      'Tail',
+      '—',
+      '0.0000001',
+      '0.00000001',
+      '≈ ' + fmt(1e-7 * 2629800, 2) + ' / month',
+      '—',
+      '—',
+      '—',
+    ]);
   write(
     '#schedule',
-    table(
+    '<div class="scroll"><table><thead><tr>' +
       [
         annual ? 'Year' : 'Month',
         'Start',
@@ -309,34 +539,29 @@ function emission() {
         'KRX / block',
         'Period KRX',
         'Total mined',
+        'Net of burns (est.)',
         'Share',
-      ],
-      rows.slice(first, first + 12).map((r, i) => {
-        const n = first + i,
-          d = new Date(Date.UTC(2026, 4 + n * (annual ? 12 : 1), 10));
-        return [
-          n + 1,
-          d.toLocaleDateString('en-US', { timeZone: 'UTC', month: 'short', year: 'numeric' }),
-          fmt(r.rate, 8),
-          fmt(r.block, 8),
-          fmt(r.amount, 4),
-          fmt(r.total),
-          fmt((100 * r.total) / total, 2) + '%',
-        ];
-      }),
-    ),
+      ]
+        .map((c) => '<th>' + c + '</th>')
+        .join('') +
+      '</tr></thead><tbody>' +
+      body +
+      tail +
+      '</tbody></table></div>',
   );
-  pager(Math.ceil(rows.length / 12));
+  const more = $('#allRows');
+  more.hidden = false;
+  more.textContent = allPeriods
+    ? 'Show less'
+    : 'Show all ' + fmt(rows.length) + (annual ? ' years' : ' months');
+  more.onclick = () => {
+    allPeriods = !allPeriods;
+    emission(info);
+    if (!allPeriods) more.scrollIntoView({ block: 'center' });
+  };
 }
-let original = '';
 function recordError() {
-  write(
-    '#details',
-    '<p>Record not found or network unavailable.</p>' +
-      (original && app !== location.origin
-        ? '<a class="textlink" href="' + safe(original) + '">Check the original explorer</a>'
-        : ''),
-  );
+  write('#details', '<p>Record not found or network unavailable.</p>');
 }
 async function detail() {
   const q = new URLSearchParams(location.search);
@@ -352,9 +577,9 @@ async function detail() {
       key = 'tx';
     }
   }
-  original = app + '/' + (key === 'block' ? 'blocks' : key) + '/' + encodeURIComponent(id);
   const body = {};
-  let extra = '';
+  let extra = '',
+    record = null;
   if (key === 'block') {
     const b = await api('blocks/' + id);
     Object.assign(body, {
@@ -373,33 +598,93 @@ async function detail() {
   } else if (key === 'address') {
     const a = await api('addresses/' + encodeURIComponent(id) + '?limit=20&offset=0');
     Object.assign(body, {
-      Address: safe(id),
+      Address: safe(id) + nameTag(id),
       'Total received': krx(a.total_received_sompi) + ' KRX',
-      Transactions: fmt(a.total_tx_count),
+      Transactions: a.total_tx_count == null ? 'computing…' : fmt(a.total_tx_count),
     });
     extra = table(
       ['Recent transactions', 'Block', 'Change (KRX)'],
       a.transactions.map((t) => [
         ref('tx', t.tx_id),
         ref('block', t.block_hash),
-        (t.is_spend ? '−' : '+') + krx(t.amount_sompi),
+        (t.amount_sompi < 0 ? '−' : '+') + krx(Math.abs(t.amount_sompi)),
       ]),
     );
   } else {
-    const t = await api('transactions/' + id);
+    record = await api('transactions/' + id);
+    const t = record,
+      kind = txKind(t),
+      accepted = t.is_accepted ?? t.block?.is_chain_block ?? false;
     Object.assign(body, {
-      'Transaction ID': safe(id),
-      Block: ref('block', t.block_hash),
-      Type: t.is_coinbase ? 'Coinbase' : 'Transfer',
-      Confirmations: fmt(t.confirmations),
-      Inputs: fmt(t.inputs_count),
-      Outputs: fmt(t.outputs_count),
+      'Transaction ID': safe(t.tx_id),
+      Type: txNames[kind],
+      Status:
+        '<span class="tag' +
+        (accepted ? '' : ' off') +
+        '">' +
+        (accepted ? 'Accepted' : 'Not accepted') +
+        '</span>',
+      Block: full('block', t.block_hash),
+      'DAA score': t.block ? fmt(t.block.daa_score) : '—',
+      'Time (UTC)': t.block ? dateTime(t.block.timestamp_ms) : '—',
+      Confirmations: t.confirmations > 0 ? fmt(t.confirmations) : '—',
       'Total output': krx(t.total_out_sompi) + ' KRX',
     });
-    extra = table(
-      ['Output', 'Address', 'Amount (KRX)'],
-      t.outputs.map((o) => [fmt(o.output_index), ref('address', o.address), krx(o.amount_sompi)]),
-    );
+    if (kind === 'part') body['Part of request'] = full('tx', t.payload_hex.slice(0, 64));
+    const none = {
+      coinbase: 'New coins',
+      answer: 'Signed answer, spends nothing',
+      part: 'Part of a long prompt, spends nothing',
+    }[kind];
+    const side = (title, rows, empty) =>
+      '<section><h3>' +
+      title +
+      (rows.length > 1 ? ' <small>' + fmt(rows.length) + '</small>' : '') +
+      '</h3>' +
+      (rows.length
+        ? rows.slice(0, 12).join('') +
+          (rows.length > 12
+            ? '<details><summary>Show ' +
+              fmt(rows.length - 12) +
+              ' more</summary>' +
+              rows.slice(12).join('') +
+              '</details>'
+            : '')
+        : '<p>' + empty + '</p>') +
+      '</section>';
+    const line = (who, amount) =>
+      '<div class="txLine"><div>' + who + '</div><b>' + amount + '</b></div>';
+    extra =
+      '<div class="txSides">' +
+      side(
+        'From',
+        (t.inputs || []).map((v) =>
+          line(
+            v.address ? full('address', v.address) : safe(v.prev_tx_id) + ':' + fmt(v.prev_output_index),
+            v.amount_sompi > 0 ? '−' + krx(v.amount_sompi) : '',
+          ),
+        ),
+        none || 'No input data',
+      ) +
+      side(
+        'To',
+        (t.outputs || []).map((o) =>
+          line(
+            o.address ? full('address', o.address) : '<span class="tag">Escrow</span>',
+            '+' + krx(o.amount_sompi),
+          ),
+        ),
+        'No outputs',
+      ) +
+      '</div>' +
+      (kind === 'request' || kind === 'answer' ? '<div id="tx-app"></div>' : '') +
+      (t.payload_hex
+        ? '<details class="rawPayload"><summary>Raw payload · ' +
+          fmt(t.payload_hex.length / 2) +
+          ' bytes</summary><pre>' +
+          safe(t.payload_hex) +
+          '</pre></details>'
+        : '');
   }
   write(
     '#details',
@@ -407,11 +692,14 @@ async function detail() {
       { address: 'Address', tx: 'Transaction', block: 'Block' }[key] +
       '</h3>' +
       lines(body) +
-      extra +
-      (app !== location.origin
-        ? '<p><a class="textlink" href="' + safe(original) + '">Open original record</a></p>'
-        : ''),
+      extra,
   );
+  if ($('#tx-app')) {
+    window.keryxTx = { tx: record, kind: txKind(record) };
+    const script = document.createElement('script');
+    script.src = $('script[src*="network.js"]').src.replace('network.js', 'transaction-app.js');
+    document.body.append(script);
+  }
 }
 let recent = [],
   recentTx = [],
@@ -464,28 +752,79 @@ function feedTable(rows, blocks) {
             b.is_chain_block ? 'Chain' : 'DAG',
             new Date(b.timestamp_ms).toISOString().slice(11, 19),
           ]
-        : [
-            short('tx', b.tx_id),
-            krx(b.total_out_sompi),
-            b.is_coinbase ? 'Coinbase' : 'Transfer',
-            short('block', b.block_hash),
-          ],
+        : [short('tx', b.tx_id), krx(b.total_out_sompi), txType(b), short('block', b.block_hash)],
     ),
   );
+}
+// New rows enter one at a time, so a feed shows the pace of the network.
+const flows = {};
+function enterRow(id) {
+  const flow = flows[id],
+    body = $(id + ' tbody'),
+    row = flow.queue.shift();
+  if (!row || !body) {
+    flow.timer = 0;
+    return;
+  }
+  if ($(id).matches(':active') || $(id).querySelector('a:focus-visible')) {
+    flow.queue.unshift(row);
+    flow.timer = setTimeout(enterRow, 250, id);
+    return;
+  }
+  const holder = document.createElement('div');
+  holder.innerHTML = flow.build([row]);
+  const tr = holder.querySelector('tbody tr');
+  tr.classList.add('enter');
+  setTimeout(() => tr.classList.remove('enter'), 1000);
+  body.prepend(tr);
+  while (body.rows.length > 20) body.lastElementChild.remove();
+  flow.timer = setTimeout(enterRow, flow.queue.length > 3 ? 80 : 250, id);
+}
+function paintFeed(id, rows, key, build) {
+  const el = $(id);
+  // Only defer a table for an actual press or keyboard interaction, never for hover.
+  if (el.matches(':active') || el.querySelector('a:focus-visible')) return;
+  const flow = (flows[id] ||= { seen: new Set(), queue: [], timer: 0 });
+  flow.build = build;
+  const fresh = rows.filter((r) => !flow.seen.has(key(r)));
+  if (
+    !el.querySelector('tbody tr') ||
+    fresh.length === rows.length ||
+    paused ||
+    index > 0 ||
+    flow.queue.length + fresh.length > 60 ||
+    document.documentElement.classList.contains('still')
+  ) {
+    clearTimeout(flow.timer);
+    flow.timer = 0;
+    flow.queue = [];
+    flow.seen = new Set(rows.map(key));
+    const x = el.firstElementChild?.scrollLeft || 0;
+    el.innerHTML = build(rows);
+    el.firstElementChild.scrollLeft = x;
+    return;
+  }
+  fresh.forEach((r) => flow.seen.add(key(r)));
+  flow.queue.push(...fresh.reverse());
+  if (flow.seen.size > 500) flow.seen = new Set([...rows, ...flow.queue].map(key));
+  if (!flow.timer) flow.timer = setTimeout(enterRow, 0, id);
 }
 function paintList() {
   clearTimeout(listTimer);
   listTimer = null;
-  // Only defer a table for an actual press or keyboard interaction, never for hover.
-  function paint(id, html) {
-    const el = $(id);
-    if (el.matches(':active') || el.querySelector('a:focus-visible')) return;
-    const x = el.firstElementChild?.scrollLeft || 0;
-    el.innerHTML = html;
-    el.firstElementChild.scrollLeft = x;
-  }
-  paint('#blocks', page === 'explorer' ? feedTable(recent, true) : blocksTable(recent));
-  if (page === 'explorer') paint('#transactions', feedTable(recentTx, false));
+  paintFeed(
+    '#blocks',
+    recent,
+    (b) => b.hash,
+    page === 'explorer' ? (rows) => feedTable(rows, true) : blocksTable,
+  );
+  if (page === 'explorer')
+    paintFeed(
+      '#transactions',
+      recentTx,
+      (t) => t.tx_id,
+      (rows) => feedTable(rows, false),
+    );
   document.dispatchEvent(new CustomEvent('newblocks', { detail: recent }));
 }
 function accept(blocks, txs, live) {
@@ -504,7 +843,8 @@ function accept(blocks, txs, live) {
     latest = Date.now();
     statusBox.textContent = '';
     tip = Math.max(tip, recent[0].daa_score);
-    if (page === 'explorer') $('[data-stat=daa]').textContent = fmt(tip);
+    const daa = page === 'explorer' && $('[data-stat=daa]');
+    if (daa) daa.textContent = fmt(tip);
   } else latest = 0;
   formatFeed();
   if (paused) paintList();
@@ -563,22 +903,64 @@ async function figures() {
   updateMetrics({ ...i, last_daa_score: tip || i.last_daa_score }, false);
   $('#source').textContent = info ? '' : 'Network metrics from ' + snapshot.date;
   const usd = (v, d = 2) => (v == null ? '—' : '$' + fmt(v, d));
-  highlights('#supply', {
-    'Mined KRX': fmt(i.total_supply_krx),
-    'Burned KRX': fmt(i.burned_krx),
-    'Circulating KRX': fmt(i.circulating_supply_krx),
-    'Est. max KRX': fmt(i.max_supply_krx),
-    'Mined share': fmt(i.mined_pct, 2) + '%',
-    'KRX / USD': usd(market?.price_usd, 8),
-    'Change · 24h': market?.change_24h_pct != null ? fmt(market.change_24h_pct, 2) + '%' : '—',
-    'Volume · 24h': usd(market?.volume_24h_usd),
-    'Market cap': usd(market?.market_cap_usd),
-    Algorithm: 'Proof of Model',
-  });
+  const change = market?.change_24h_pct;
+  const card = (title, icon, rows) =>
+    '<div><h4><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+    icon +
+    '</svg>' +
+    title +
+    '</h4>' +
+    rows
+      .map(
+        ([k, v, on, stat]) =>
+          '<p><span>' +
+          k +
+          '</span><b' +
+          (on ? ' class="on"' : '') +
+          (stat ? ' data-stat="' + stat + '"' : '') +
+          '>' +
+          v +
+          '</b></p>',
+      )
+      .join('') +
+    '</div>';
+  write(
+    '#supply',
+    '<div class="figures">' +
+      card('Coin supply', '<circle cx="12" cy="12" r="9" /><path d="M10 8v8m5-8-4 4 4 4" />', [
+        ['Total mined', fmt(i.total_supply_krx) + ' KRX', 1],
+        ['Burned', fmt(i.burned_krx) + ' KRX'],
+        ['Circulating', fmt(i.circulating_supply_krx) + ' KRX'],
+        ['Max (approx)', fmt(i.max_supply_krx) + ' KRX'],
+        ['Mined', fmt(i.mined_pct, 2) + ' %'],
+      ]) +
+      card('Network', '<path d="m12 2 10 5-10 5L2 7zM2 12l10 5 10-5M2 17l10 5 10-5" />', [
+        ['DAA score', fmt(tip || i.last_daa_score), 1, 'daa'],
+        ['Hashrate', fmt(i.hashrate_hps / 1e6, 2) + ' MH/s', 1],
+        ['Block reward', fmt(i.block_reward_krx, 2) + ' KRX'],
+        ['AI inferences', fmt(i.total_real_inferences), 1],
+        ['Algorithm', 'Proof of Model'],
+      ]) +
+      card('Market data', '<path d="M2 12h5l3-9 4.5 18 3-9H22" />', [
+        ['Symbol', 'KRX / USDT'],
+        ['Price', usd(market?.price_usd, 8), 1],
+        ['24h %', change != null ? (change >= 0 ? '+' : '') + fmt(change, 2) + ' %' : '—'],
+        ['Volume 24h', usd(market?.volume_24h_usd)],
+        ['Market cap', usd(market?.market_cap_usd), 1],
+      ]) +
+      '</div>',
+  );
 }
 function toggleStream() {
   clearTimeout(listTimer);
   listTimer = null;
+  for (const flow of Object.values(flows)) {
+    clearTimeout(flow.timer);
+    flow.timer = 0;
+    // Rows that never entered the table: the next paint starts over.
+    if (flow.queue.length) flow.seen.clear();
+    flow.queue = [];
+  }
   liveChannel.enable(!paused && index === 0);
   if (!paused) figures();
   formatFeed();
