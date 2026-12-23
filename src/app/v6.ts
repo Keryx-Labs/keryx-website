@@ -33,6 +33,7 @@ const v6 = {
   primary: "kx-primary",
   progress: "kx-progress",
   row: "kx-row",
+  saved: "kx-saved",
   select: "kx-select",
   send: "kx-send",
   side: "kx-side",

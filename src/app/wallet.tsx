@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import { WalletProvider } from "@/context/WalletContext";
 import {
   buildAndSignTx,
+  addressToScriptHex,
   signEscrowDelegation,
   sompiToKrx,
   krxToSompi,
@@ -12,6 +13,7 @@ import {
 } from "@/lib/wallet";
 import { api, type UtxoEntry } from "@/lib/api";
 import { useWallet } from "@/context/WalletContext";
+import { loadRecipients, saveRecipients, MAX_NAME, MAX_RECIPIENTS, type Recipient } from "@/lib/recipients";
 import WalletUnlock from "@/components/WalletUnlock";
 import { transactionFeeSompi } from "@/lib/lineup";
 import WalletSoftware from "@/components/WalletSoftware";
@@ -51,6 +53,84 @@ function usd(value: number): string {
 
 function copyToClipboard(text: string) {
   navigator.clipboard.writeText(text).catch(() => {});
+}
+
+function isAddress(text: string): boolean {
+  try {
+    return addressToScriptHex(text) !== "";
+  } catch {
+    return false;
+  }
+}
+
+/** Picks a saved recipient, or saves the address just typed under a name. */
+function Recipients({ list, address, onPick, onChange, disabled }: {
+  list: Recipient[]; address: string; onPick: (address: string) => void; onChange: (list: Recipient[]) => void; disabled: boolean;
+}) {
+  const [name, setName]   = useState("");
+  const [error, setError] = useState("");
+  useEffect(() => { setName(""); setError(""); }, [address]);
+  const saved = list.find((r) => r.address === address);
+  const canSave = !saved && address !== "" && isAddress(address);
+
+  function update(next: Recipient[]) {
+    try {
+      onChange(next);
+    } catch {
+      setError("This browser refused to save the list.");
+    }
+  }
+
+  function save() {
+    const label = name.trim();
+    if (!label) return;
+    if (list.some((r) => r.name.toLowerCase() === label.toLowerCase())) return setError("This name is already used.");
+    if (list.length >= MAX_RECIPIENTS) return setError(`The list is full (${MAX_RECIPIENTS}).`);
+    update([...list, { name: label, address }].sort((a, b) => a.name.localeCompare(b.name)));
+  }
+
+  return (
+    <>
+      {list.length > 0 && (
+        <div className={v6.saved}>
+          <select
+            aria-label="Saved recipients"
+            className={v6.select}
+            value={saved?.address ?? ""}
+            onChange={(e) => onPick(e.target.value)}
+            disabled={disabled}
+          >
+            <option value="">Saved recipients…</option>
+            {list.map((r) => <option key={r.address} value={r.address}>{r.name} · {shortAddr(r.address)}</option>)}
+          </select>
+          {saved && (
+            <button
+              onClick={() => { if (window.confirm(`Remove "${saved.name}" from your recipients?`)) update(list.filter((r) => r !== saved)); }}
+              disabled={disabled}
+              className={`${v6.btn} ${v6.small}`}
+            >
+              Remove
+            </button>
+          )}
+        </div>
+      )}
+      {canSave && (
+        <div className={v6.saved}>
+          <input
+            aria-label="Recipient name"
+            className={v6.input}
+            value={name}
+            maxLength={MAX_NAME}
+            onChange={(e) => { setName(e.target.value); setError(""); }}
+            onKeyDown={(e) => { if (e.key === "Enter") save(); }}
+            placeholder="Name, to save this address"
+          />
+          <button onClick={save} disabled={!name.trim()} className={`${v6.btn} ${v6.small}`}>Save</button>
+        </div>
+      )}
+      {error && <div className={`${v6.notice} ${v6.error}`}>{error}</div>}
+    </>
+  );
 }
 
 // How many UTXOs to consolidate per compound transaction.
@@ -125,6 +205,7 @@ function Dashboard() {
 
   // Send form
   const [recipient, setRecipient]   = useState("");
+  const [recipients, setRecipients] = useState(() => loadRecipients(key.address));
   const [amount, setAmount]         = useState("");
   // Empty = the network minimum.
   const [fee, setFee]               = useState("");
@@ -501,6 +582,13 @@ function Dashboard() {
           <section className={v6.panel}>
             <h3>Send KRX</h3>
             <Field label="Destination address" value={recipient} onChange={setRecipient} placeholder={`${ADDRESS_PREFIX}:q...`} />
+            <Recipients
+              list={recipients}
+              address={recipient}
+              onPick={setRecipient}
+              onChange={(list) => { saveRecipients(key.address, list); setRecipients(list); }}
+              disabled={sendBusy}
+            />
             <div className={v6.row}>
               <Field label="Amount in KRX" value={amount} onChange={setAmount} placeholder="0.001" type="number" />
               <Field label="Fee in KRX" value={fee} onChange={setFee} placeholder="minimum" type="number" />
@@ -525,7 +613,7 @@ function Dashboard() {
                   <div>Network fee <b>{sompiToKrx(review.feeSompi)} KRX</b></div>
                   <div className={v6.total}>Total <b>{sompiToKrx(review.amountSompi + review.feeSompi)} KRX</b></div>
                 </div>
-                <span className={v6.label}>To</span>
+                <span className={v6.label}>To {recipients.find((r) => r.address === review.to)?.name}</span>
                 <div className={v6.code}>{review.to}</div>
                 <Field
                   label="Wallet password"

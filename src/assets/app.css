@@ -115,6 +115,16 @@
   outline: none;
   border-color: var(--mx-green);
 }
+.kx-saved {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 10px;
+}
+.kx-saved > :first-child {
+  flex: 1;
+  min-width: 0;
+}
 .kx-row {
   display: grid;
   grid-template-columns: 1fr 9.5rem;
