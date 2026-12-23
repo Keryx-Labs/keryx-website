@@ -44,6 +44,11 @@ function shortAddr(addr: string): string {
   return addr.slice(0, 14) + "…" + addr.slice(-8);
 }
 
+function usd(value: number): string {
+  if (value > 0 && value < 0.01) return "less than $0.01";
+  return "$" + value.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
 function copyToClipboard(text: string) {
   navigator.clipboard.writeText(text).catch(() => {});
 }
@@ -88,12 +93,13 @@ function compoundCost(count: number, daa: number): CompoundCost {
 // ── Dashboard ─────────────────────────────────────────────────────────────────
 
 function Dashboard() {
-  const { wallet, disconnect } = useWallet();
+  const { wallet, checkPassword, disconnect, lock } = useWallet();
   const key = wallet!.key;
 
   // Balance — refreshed every 15s (single u64, negligible bandwidth)
   const [balanceSompi, setBalanceSompi]   = useState<number | null>(null);
   const [lastDaaScore, setLastDaaScore]   = useState(0);
+  const [priceUsd, setPriceUsd]           = useState<number | null>(null);
   const [balLoading, setBalLoading]       = useState(true);
   const [balanceError, setBalanceError]   = useState("");
   const [addrCopied, setAddrCopied]       = useState(false);
@@ -124,7 +130,11 @@ function Dashboard() {
   const [fee, setFee]               = useState("");
   const [review, setReview]         = useState<{ tx: ReturnType<typeof buildAndSignTx>["tx"]; to: string; amountSompi: number; feeSompi: number } | null>(null);
   useEffect(() => setReview(null), [recipient, amount, fee]);
-  const [sendStatus, setSendStatus] = useState<"idle"|"loading-utxos"|"signing"|"broadcasting"|"success"|"error">("idle");
+  // Asked again for every transfer.
+  const [password, setPassword]           = useState("");
+  const [passwordError, setPasswordError] = useState("");
+  useEffect(() => { setPassword(""); setPasswordError(""); }, [review]);
+  const [sendStatus, setSendStatus] = useState<"idle"|"loading-utxos"|"signing"|"checking"|"broadcasting"|"success"|"error">("idle");
   const [sendMsg, setSendMsg]       = useState("");
   const [lastTxId, setLastTxId]     = useState("");
 
@@ -194,6 +204,14 @@ function Dashboard() {
   }, [key.address]);
 
   useEffect(() => {
+    if (IS_TESTNET) return;
+    const load = () => api.market().then((m) => setPriceUsd(m.price_usd > 0 ? m.price_usd : null)).catch(() => {});
+    load();
+    const id = setInterval(load, 60_000);
+    return () => clearInterval(id);
+  }, []);
+
+  useEffect(() => {
     refreshBalance();
     refreshUtxoCount();
     const id = setInterval(refreshBalance, 15_000);
@@ -246,7 +264,14 @@ function Dashboard() {
   }
 
   async function handleSend() {
-    if (!review) return;
+    if (!review || sendBusy || !password) return;
+    setSendStatus("checking");
+    setPasswordError("");
+    if (!(await checkPassword(password))) {
+      setPasswordError("Wrong password.");
+      setSendStatus("idle");
+      return;
+    }
     setSendStatus("broadcasting");
     try {
       const result = await api.broadcast(review.tx);
@@ -416,7 +441,7 @@ function Dashboard() {
     }
   }
 
-  const sendBusy = sendStatus === "loading-utxos" || sendStatus === "signing" || sendStatus === "broadcasting";
+  const sendBusy = sendStatus === "loading-utxos" || sendStatus === "signing" || sendStatus === "checking" || sendStatus === "broadcasting";
   const compoundBusy = compoundStatus === "loading" || compoundStatus === "running";
   const minFeeKrx = transactionFeeSompi(lastDaaScore, 1, 2) / 1e8;
 
@@ -428,7 +453,10 @@ function Dashboard() {
           <h1>Keryx Wallet</h1>
           <div className={v6.lead}>Manage KRX, consolidate mining payouts and authorise your miners.</div>
         </div>
-        <button onClick={disconnect} className={`${v6.btn} ${v6.small} ${v6.danger}`}>Disconnect</button>
+        <div className={v6.actions}>
+          <button onClick={lock} className={`${v6.btn} ${v6.small}`} title="Your password reopens the wallet">Lock</button>
+          <button onClick={disconnect} className={`${v6.btn} ${v6.small} ${v6.danger}`} title="Removes the wallet from this browser">Disconnect</button>
+        </div>
       </div>
 
       <div className={v6.grid}>
@@ -448,6 +476,9 @@ function Dashboard() {
                 <div className={v6.value} style={{ marginTop: 18 }}>
                   {sompiToKrx(balanceSompi ?? 0)} <small>KRX</small>
                 </div>
+                {priceUsd !== null && balanceSompi !== null && (
+                  <div className={v6.note}>≈ {usd((balanceSompi / 1e8) * priceUsd)}</div>
+                )}
                 {utxoCount !== null && (
                   <div className={v6.note}>
                     {utxoCount.toLocaleString("en-US")} UTXOs
@@ -488,7 +519,7 @@ function Dashboard() {
             {sendStatus === "error" && <div className={`${v6.notice} ${v6.error}`}>Error: {sendMsg}</div>}
 
             {review ? (
-              <>
+              <form style={{ display: "block", margin: 0 }} onSubmit={(e) => { e.preventDefault(); handleSend(); }}>
                 <div className={v6.breakdown}>
                   <div>Amount <b>{sompiToKrx(review.amountSompi)} KRX</b></div>
                   <div>Network fee <b>{sompiToKrx(review.feeSompi)} KRX</b></div>
@@ -496,13 +527,21 @@ function Dashboard() {
                 </div>
                 <span className={v6.label}>To</span>
                 <div className={v6.code}>{review.to}</div>
+                <Field
+                  label="Wallet password"
+                  type="password"
+                  value={password}
+                  onChange={(v) => { setPassword(v); setPasswordError(""); }}
+                  placeholder="••••••••"
+                />
+                {passwordError && <div className={`${v6.notice} ${v6.error}`}>{passwordError}</div>}
                 <div className={v6.actions}>
-                  <button onClick={handleSend} disabled={sendBusy} className={`${v6.btn} ${v6.primary}`}>
-                    {sendStatus === "broadcasting" ? "Broadcasting…" : "Confirm and send"}
+                  <button type="submit" disabled={sendBusy || !password} className={`${v6.btn} ${v6.primary}`}>
+                    {sendStatus === "checking" ? "Checking…" : sendStatus === "broadcasting" ? "Broadcasting…" : "Confirm and send"}
                   </button>
-                  <button onClick={() => setReview(null)} disabled={sendBusy} className={v6.btn}>Cancel</button>
+                  <button type="button" onClick={() => setReview(null)} disabled={sendBusy} className={v6.btn}>Cancel</button>
                 </div>
-              </>
+              </form>
             ) : (
               <button
                 onClick={handleReview}
@@ -652,6 +691,8 @@ const TX_PAGE_SIZE = 10;
 
 function TxHistory({ address }: { address: string }) {
   const [txs, setTxs]     = useState<Array<{ tx_id: string; amount_sompi: number; daa_score: number }>>([]);
+  // Block time of each transaction, in ms.
+  const [times, setTimes] = useState<Record<string, number>>({});
   const [total, setTotal] = useState<number | null>(0);
   const [page, setPage]   = useState(0);
   const [loading, setLoading] = useState(false);
@@ -663,6 +704,15 @@ function TxHistory({ address }: { address: string }) {
       .catch(() => {})
       .finally(() => setLoading(false));
   }, [address, page]);
+
+  useEffect(() => {
+    let left = false;
+    for (const { tx_id } of txs)
+      api.transaction(tx_id)
+        .then(({ block }) => { if (!left && block) setTimes((known) => ({ ...known, [tx_id]: block.timestamp_ms })); })
+        .catch(() => {});
+    return () => { left = true; };
+  }, [txs]);
 
   // Hide on genuinely-empty wallets only — never because the count is still
   // computing (total === null on whale addresses, which still have txs to show).
@@ -685,6 +735,7 @@ function TxHistory({ address }: { address: string }) {
           return (
             <div key={t.tx_id}>
               <a href={`../detail/?tx=${t.tx_id}`}>{shortAddr(t.tx_id)}</a>
+              <time>{times[t.tx_id] ? new Date(times[t.tx_id]).toISOString().slice(0, 19).replace("T", " ") + " UTC" : "—"}</time>
               <span className={neg ? v6.out : v6.in}>{neg ? "−" : "+"}{neg ? s.slice(1) : s} KRX</span>
             </div>
           );

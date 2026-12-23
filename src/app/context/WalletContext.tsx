@@ -35,6 +35,8 @@ interface WalletContextValue {
    * Returns false if the password is wrong.
    */
   unlock: (password: string) => Promise<boolean>;
+  /** Whether `password` is the one of the open wallet. */
+  checkPassword: (password: string) => Promise<boolean>;
   /** Clear the session and lock the wallet. */
   disconnect: () => void;
   /** Lock the wallet; the encrypted session stays, so the password alone reopens it. */
@@ -110,6 +112,11 @@ export function WalletProvider({ children }: { children: ReactNode }) {
     return true;
   }, []);
 
+  const checkPassword = useCallback(
+    async (password: string) => wallet !== null && (await loadSession(password)) === wallet.mnemonic,
+    [wallet],
+  );
+
   const disconnect = useCallback(() => {
     clearSession();
     forgetOpen();
@@ -123,7 +130,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
   }, []);
 
   return (
-    <WalletCtx.Provider value={{ wallet, sessionExists, reopening, setup, unlock, disconnect, lock }}>
+    <WalletCtx.Provider value={{ wallet, sessionExists, reopening, setup, unlock, checkPassword, disconnect, lock }}>
       {children}
     </WalletCtx.Provider>
   );

@@ -304,6 +304,28 @@
 .kx-list a:hover {
   color: var(--mx-bright);
 }
+.kx-list div:has(time) {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.kx-list div:has(time) span {
+  text-align: right;
+}
+.kx-list time {
+  color: var(--mx-dim);
+  text-align: center;
+}
+@media (max-width: 640px) {
+  .kx-list div:has(time) {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 4px 16px;
+    font-size: 0.78rem;
+  }
+  .kx-list time {
+    grid-row: 2;
+    text-align: left;
+  }
+}
 .kx-in {
   color: var(--mx-green);
 }
