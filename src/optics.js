@@ -165,7 +165,7 @@ function blockRenderer(parent) {
     return true;
   };
 }
-function exhibit(canvas, page, stop) {
+function exhibit(canvas, page) {
   const r = renderer(canvas);
   if (!r) return false;
   const scene = new T.Scene(),
@@ -1040,23 +1040,9 @@ function exhibit(canvas, page, stop) {
     cam.updateProjectionMatrix();
     request();
   }
-  // The pages without a pause button still follow the reduced-motion setting.
-  function state() {
-    if (!stop) return request();
-    stop.setAttribute('aria-label', (stop.title = paused ? 'Play animation' : 'Pause animation'));
-    stop
-      .querySelector('path')
-      .setAttribute('d', paused ? 'M6 3l14 9L6 21z' : 'M6 4h4v16H6zm8 0h4v16h-4z');
-    request();
-  }
-  if (stop)
-    stop.onclick = () => {
-      paused = !paused;
-      state();
-    };
   matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', (e) => {
     paused = e.matches;
-    state();
+    request();
   });
   new ResizeObserver(size).observe(canvas);
   new IntersectionObserver(([it]) => {
@@ -1116,7 +1102,7 @@ function exhibit(canvas, page, stop) {
   });
   canvas.dataset.renderer = 'webgl2';
   size();
-  state();
+  request();
   return true;
 }
 window.KeryxOptics = { blockRenderer, exhibit };

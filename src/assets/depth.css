@@ -646,26 +646,6 @@ body:not([data-page='home']):not([data-page='graph']) main {
 .goDag:hover span {
   border-color: var(--green);
 }
-.stopArt {
-  position: absolute;
-  bottom: 3px;
-  right: 3px;
-  background: #0b140ead;
-  border: var(--line);
-  border-radius: 50%;
-  width: 35px;
-  height: 35px;
-  color: var(--grey);
-  display: grid;
-  place-items: center;
-}
-.stopArt svg {
-  width: 15px;
-  height: 15px;
-}
-.stopArt:hover {
-  border-color: var(--green);
-}
 .subnav {
   margin: 11px 0 24px;
 }
@@ -748,9 +728,6 @@ body[data-page='blocks'] #streamLabel {
   .subnav a {
     padding: 6px 0;
   }
-  .pageHero .stopArt {
-    bottom: 0;
-  }
   .goDag span {
     bottom: -2px;
   }
@@ -769,7 +746,6 @@ body[data-page='blocks'] #streamLabel {
 }
 @media print {
   .art,
-  .stopArt,
   #progress,
   .pageHero {
     display: none !important;

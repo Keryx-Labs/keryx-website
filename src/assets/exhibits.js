@@ -2,10 +2,9 @@
 (() => {
   'use strict';
   let canvas = $('.object');
-  const button = $('.stopArt');
   let gpu = false;
   try {
-    gpu = window.KeryxOptics?.exhibit(canvas, page, button);
+    gpu = window.KeryxOptics?.exhibit(canvas, page);
   } catch (error) {
     console.warn(error);
     const alt = canvas.cloneNode(false);
@@ -357,22 +356,9 @@
       s = min(w / 357, h / 227);
       request();
     }
-    function state() {
-      if (!button) return request();
-      button.setAttribute('aria-label', (button.title = paused ? 'Play animation' : 'Pause animation'));
-      button
-        .querySelector('path')
-        .setAttribute('d', paused ? 'M6 3l14 9L6 21z' : 'M6 4h4v16H6zm8 0h4v16h-4z');
-      request();
-    }
-    if (button)
-      button.onclick = () => {
-        paused = !paused;
-        state();
-      };
     matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', (e) => {
       paused = e.matches;
-      state();
+      request();
     });
     new ResizeObserver(resize).observe(canvas);
     new IntersectionObserver(([e]) => {
@@ -404,11 +390,11 @@
         request();
       });
     resize();
-    state();
+    request();
   }
   for (const p of $$('.inner .panel')) {
     p.addEventListener('pointermove', (e) => {
-      if (button?.title === 'Play animation') return;
+      if (document.documentElement.classList.contains('still')) return;
       const b = p.getBoundingClientRect();
       p.style.setProperty('--x', e.clientX - b.left + 'px');
       p.style.setProperty('--y', e.clientY - b.top + 'px');
