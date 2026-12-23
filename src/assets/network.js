@@ -427,8 +427,17 @@ function supplySplit(list, info) {
 function emission(info) {
   const genesis = 1778425200000,
     monthMs = 2629800000,
+    // The reward steps down each time this many DAA pass, ten per second.
+    monthDaa = 26298000,
     // Days of downtime since genesis, which push every later date back.
-    downtime = 3 * 864e5;
+    downtime = 3 * 864e5,
+    live = info !== snapshot.info,
+    // Dates to come are counted from the current DAA score.
+    startOf = (m) =>
+      live && m * monthDaa > info.last_daa_score
+        ? info.seen + (m * monthDaa - info.last_daa_score) * 100
+        : genesis + (m ? downtime + m * monthMs : 0);
+  if (live) info.seen ??= Date.now();
   let total = 0;
   const months = [],
     years = [];
@@ -443,7 +452,8 @@ function emission(info) {
       block: Math.ceil(atomic / 10) / 1e8,
       amount,
       total,
-      start: genesis + (m ? downtime + m * monthMs : 0),
+      start: startOf(m),
+      daa: m * monthDaa,
     };
     months.push(month);
     if (m % 12 === 0) years.push({ ...month, amount: 0 });
@@ -511,7 +521,7 @@ function emission(info) {
     new Date(t).toLocaleDateString('en-US', { timeZone: 'UTC', month: 'short', year: 'numeric' });
   const cells = (list) => '<tr>' + list.map((v) => '<td>' + v + '</td>').join('') + '</tr>';
   const divider = (text, halving) =>
-    `<tr class="divider${halving ? ' halving' : ''}"><td colspan="8">${text}</td></tr>`;
+    `<tr class="divider${halving ? ' halving' : ''}"><td colspan="9">${text}</td></tr>`;
   // Years are grouped by halving, months by year.
   const heading = (at) => {
     const halving = at / (annual ? 4 : 48);
@@ -533,6 +543,7 @@ function emission(info) {
         cells([
           at + 1,
           date(r.start),
+          fmt(r.daa),
           fmt(r.rate, 8),
           fmt(r.block, 8),
           fmt(r.amount),
@@ -543,13 +554,11 @@ function emission(info) {
     )
     .join('');
   const tail =
-    divider(
-      `Tail emission · after ${new Date(genesis + downtime + months.length * monthMs).getUTCFullYear()}`,
-      true,
-    ) +
+    divider(`Tail emission · after ${new Date(startOf(months.length)).getUTCFullYear()}`, true) +
     cells([
       'Tail',
       '—',
+      fmt(months.length * monthDaa),
       '0.0000001',
       '0.00000001',
       '≈ ' + fmt(1e-7 * 2629800, 2) + ' / month',
@@ -563,6 +572,7 @@ function emission(info) {
       [
         annual ? 'Year' : 'Month',
         'Start',
+        'Start DAA',
         'KRX / second',
         'KRX / block',
         'Period KRX',
@@ -576,6 +586,26 @@ function emission(info) {
       body +
       tail +
       '</tbody></table></div>',
+  );
+  const next = months.find((m) => m.daa > info.last_daa_score);
+  write(
+    '#nextCut',
+    live && next
+      ? 'The block reward steps down every month. Next: <b>DAA ' +
+          fmt(next.daa) +
+          '</b>, around ' +
+          new Date(next.start).toLocaleDateString('en-US', {
+            timeZone: 'UTC',
+            day: 'numeric',
+            month: 'long',
+            year: 'numeric',
+          }) +
+          ', from ' +
+          fmt(info.block_reward_krx, 4) +
+          ' to ' +
+          fmt(next.block, 4) +
+          ' KRX.'
+      : 'The block reward steps down every month.',
   );
   const more = $('#allRows');
   more.hidden = false;
