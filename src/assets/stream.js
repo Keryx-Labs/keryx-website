@@ -22,6 +22,7 @@ function blockStream(consume, notify) {
   function connect() {
     disconnect();
     if (!active || document.hidden || !window.EventSource) return;
+    last = 0;
     const channel = (source = new EventSource(app + '/api/v1/events'));
     timer = setTimeout(retry, 14000);
     channel.addEventListener('live', (e) => {

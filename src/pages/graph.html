@@ -1,20 +1,18 @@
-<div class="dagPage">
+<div class="wrap dagPage">
   <div class="dagTitle">
-    <h1>BlockDAG <em>3D</em></h1>
-    <a
-      class="textlink"
-      data-original="graph"
-      target="_blank"
-      rel="noopener"
-      href="https://keryx-labs.com/graph"
-      >Official DAG</a
-    >
+    <h1>BlockDAG Inspector</h1>
   </div>
   <div id="observatory">
     <div class="dagTools">
       <div class="identity">
         <span class="connection" id="sync" role="status">Connecting</span
         ><span class="netName">Keryx mainnet</span>
+      </div>
+      <div class="choose">
+        <span>View</span>
+        <div id="view" role="group" aria-label="View">
+          <button aria-pressed="true">3D</button><button aria-pressed="false">2D</button>
+        </div>
       </div>
       <div class="choose">
         <span>Depth</span>
@@ -33,6 +31,11 @@
         id="cosmos"
         tabindex="0"
         aria-label="3D block graph. Drag to rotate, Shift and drag to pan. Use the arrow keys to browse blocks, Enter to inspect, plus or minus to zoom and Escape to close."
+      ></canvas>
+      <canvas
+        id="flat"
+        tabindex="0"
+        aria-label="Flat block graph. Drag to move, scroll or press plus and minus to zoom, click a block to inspect it."
       ></canvas>
       <div class="dagLegend"><span>Chain</span><span>Parallel</span><span>New</span></div>
       <div class="tipdata"><small>DAA TIP</small><strong id="tip">—</strong></div>
@@ -85,7 +88,5 @@
     Each cube represents a block. Lines connect it to its parents within the selected depth. The stream
     can report arrivals before their links appear in the graph.
   </p>
-  <noscript
-    >Enable JavaScript or visit the <a href="https://keryx-labs.com/graph">official DAG</a>.</noscript
-  >
+  <noscript>Please enable JavaScript.</noscript>
 </div>

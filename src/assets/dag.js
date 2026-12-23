@@ -68,6 +68,34 @@
   }
   let tracking = null,
     approach = 0;
+  // The flat view shares the data, the buttons and the detail panel of this one.
+  let isFlat = false;
+  const flat = flatDag($('#flat'), {
+    onSelect: (b) => (b && b.hash !== selected ? inspect(b.hash, b) : closeInfo()),
+    onHover: (b, x, y) => (b ? showTip(b, x, y) : ($('#hoverInfo').hidden = true)),
+  });
+  function view(value) {
+    isFlat = value;
+    closeInfo();
+    clearHover();
+    host.classList.toggle('flatMode', isFlat);
+    $$('#view button').forEach((el) =>
+      el.setAttribute('aria-pressed', String((el.textContent === '2D') === isFlat)),
+    );
+    $('.desktopGuide').textContent =
+      (isFlat ? 'Drag to move' : 'Drag to rotate') + ' · Scroll to zoom · Click a block to inspect';
+    if (isFlat && rows.length) flat.ingest(rows);
+    flat.show(isFlat);
+    if (!isFlat) {
+      previous = 0;
+      resize();
+      wake();
+    }
+    try {
+      localStorage.setItem('keryx-dag', isFlat ? '2d' : '3d');
+    } catch {}
+  }
+  $$('#view button').forEach((el) => (el.onclick = () => view(el.textContent === '2D')));
   function trackKey(id) {
     const n = nodes.get(id);
     if (!n) return;
@@ -86,9 +114,9 @@
   }
   const colors = {
     chain: [48, 255, 103],
-    other: [75, 166, 255],
-    new: [255, 205, 111],
-    focus: [255, 243, 182],
+    other: [44, 138, 82],
+    new: [148, 255, 92],
+    focus: [205, 255, 170],
   };
   function rgb(col, a = 1) {
     return 'rgba(' + col.join(',') + ',' + a + ')';
@@ -226,6 +254,7 @@
     for (const n of next.values()) if (nodes.has(n.b.hash)) n.fresh = nodes.get(n.b.hash).fresh;
     nodes = next;
     rows = list;
+    if (isFlat) flat.ingest(list);
     edges = [];
     for (const n of nodes.values())
       for (const h of n.b.parents) {
@@ -240,7 +269,7 @@
     canvas.dataset.tip = list.at(-1).hash;
     canvas.dataset.size = N;
     if (hover && !nodes.has(hover)) clearHover();
-    if (selected && !nodes.has(selected)) closeInfo();
+    if (selected && !isFlat && !nodes.has(selected)) closeInfo();
   }
   async function refresh() {
     if (freeze || document.hidden || pending) return;
@@ -318,6 +347,7 @@
   }
   function pause(value) {
     freeze = value;
+    flat.pause(value);
     $('#freeze span').textContent = freeze ? 'Resume' : 'Pause';
     $('#freeze path').setAttribute('d', freeze ? 'M6 3l14 9L6 21z' : 'M6 4h4v16H6zm8 0h4v16h-4z');
     if (!freeze) {
@@ -356,18 +386,19 @@
   );
   function closeInfo() {
     selected = null;
+    flat.select(null);
     tracking = null;
     approach = 0;
     $('#focusBlock').hidden = true;
     keyboardIndex = -1;
   }
-  function inspect(key) {
-    const node = nodes.get(key);
-    if (!node) return;
-    if (!freeze) pause(true);
+  function inspect(key, block) {
+    const b = nodes.get(key)?.b || block;
+    if (!b) return;
+    if (!freeze && !isFlat) pause(true);
     selected = key;
     clearHover();
-    const b = node.b;
+    flat.select(key);
     const children = rows.filter((q) => q.parents.includes(b.hash));
     const fields = {
       'DAA score': fmt(b.daa_score),
@@ -401,7 +432,7 @@
       '">View full block</a>';
     $('#focusBlock').hidden = false;
     $('#focusBlock').scrollTop = 0;
-    $('#focusBlock').classList.toggle('left', trackKey(key));
+    $('#focusBlock').classList.toggle('left', !isFlat && trackKey(key));
     $('#copyId').onclick = async (e) => {
       const el = e.currentTarget;
       try {
@@ -422,6 +453,7 @@
     canvas.focus({ preventScroll: true });
   };
   function reset() {
+    flat.reset();
     if (selected) closeInfo();
     az = -0.37;
     el = -0.41;
@@ -480,7 +512,7 @@
   ]);
   function backdrop() {
     ctx.lineWidth = 0.6;
-    ctx.strokeStyle = 'rgba(78,187,172,.11)';
+    ctx.strokeStyle = 'rgba(78,187,112,.11)';
     ctx.beginPath();
     for (let i = -16; i <= 16; i++) {
       for (const axis of [0, 1]) {
@@ -642,7 +674,7 @@
         const x = p.x + (q.x - p.x) * u,
           y = p.y + (q.y - p.y) * u;
         halo({ x, y }, strong ? 15 : 7, color, alpha * 0.85);
-        ctx.fillStyle = rgb([215, 255, 251], alpha);
+        ctx.fillStyle = rgb([215, 255, 222], alpha);
         ctx.beginPath();
         ctx.arc(x, y, strong ? 1.9 : 1.12, 0, PI * 2);
         ctx.fill();
@@ -742,7 +774,7 @@
   let dirty = true,
     raf;
   function paint(ts) {
-    if (document.hidden) return;
+    if (document.hidden || isFlat) return (raf = null);
     if (!previous || ts - previous >= (phone ? 31 : 20) || dirty) {
       if ((!freeze && motion) || dirty) {
         dirty = false;
@@ -754,7 +786,7 @@
   }
   function wake() {
     dirty = true;
-    if (!raf && !document.hidden) raf = requestAnimationFrame(paint);
+    if (!raf && !document.hidden && !isFlat) raf = requestAnimationFrame(paint);
   }
   const observer = new MutationObserver(wake);
   observer.observe($('#tip'), { childList: true });
@@ -794,8 +826,12 @@
       canvas.style.cursor = '';
       return;
     }
-    const b = nodes.get(id).b;
     canvas.style.cursor = 'pointer';
+    showTip(nodes.get(id).b, x, y);
+  }
+  function showTip(b, x, y) {
+    const tip = $('#hoverInfo'),
+      width = tip.parentElement.clientWidth;
     tip.innerHTML =
       '<b>DAA ' + fmt(b.daa_score) + '</b>' + abbr(b.hash) + ' · ' + fmt(b.tx_count) + ' tx';
     tip.hidden = false;
@@ -814,8 +850,8 @@
     zoom = value;
     wake();
   }
-  $('#plus').onclick = () => magnify(1.24);
-  $('#minus').onclick = () => magnify(1 / 1.24);
+  $('#plus').onclick = () => (isFlat ? flat : { magnify }).magnify(1.24);
+  $('#minus').onclick = () => (isFlat ? flat : { magnify }).magnify(1 / 1.24);
   $('#reset').onclick = reset;
   $('#mode').onclick = (e) => {
     panning = !panning;
@@ -980,6 +1016,11 @@
   $('#freeze').addEventListener('click', wake);
   $('#closeInfo').addEventListener('click', wake);
   reduced.addEventListener('change', wake);
+  let last = '3d';
+  try {
+    last = localStorage.getItem('keryx-dag');
+  } catch {}
+  if (last === '2d') view(true);
   status();
   restart();
   wake();
