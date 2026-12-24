@@ -23,6 +23,10 @@ const lines = (data) =>
   Object.entries(data)
     .map(([k, v]) => '<div class="record"><span>' + k + '</span><div>' + v + '</div></div>')
     .join('');
+const copyable = (id) =>
+  '<span class="copyValue">' +
+  safe(id) +
+  '</span> <button class="textlink copyId" type="button">Copy</button>';
 const highlights = (id, data) =>
   write(
     id,
@@ -634,7 +638,7 @@ async function detail() {
   if (key === 'block') {
     const b = await api('blocks/' + id);
     Object.assign(body, {
-      Hash: safe(id),
+      Hash: copyable(id),
       'Time (UTC)': dateTime(b.timestamp_ms),
       'DAA score': fmt(b.daa_score),
       Type: b.is_chain_block ? 'Chain' : 'DAG',
@@ -653,7 +657,7 @@ async function detail() {
       kind = txKind(t),
       accepted = t.is_accepted ?? t.block?.is_chain_block ?? false;
     Object.assign(body, {
-      'Transaction ID': safe(t.tx_id),
+      'Transaction ID': copyable(t.tx_id),
       Type: txNames[kind],
       Status:
         '<span class="tag' +
@@ -724,6 +728,23 @@ async function detail() {
         : '');
   }
   write('#details', '<h3>' + { tx: 'Transaction', block: 'Block' }[key] + '</h3>' + lines(body) + extra);
+  $$('#details .copyId').forEach((button) => {
+    button.onclick = async () => {
+      const value = button.parentElement.querySelector('.copyValue');
+      try {
+        await navigator.clipboard.writeText(value.textContent);
+        button.textContent = 'Copied';
+        clearTimeout(button.resetTimer);
+        button.resetTimer = setTimeout(() => (button.textContent = 'Copy'), 2000);
+      } catch {
+        const range = document.createRange();
+        range.selectNodeContents(value);
+        const selection = getSelection();
+        selection.removeAllRanges();
+        selection.addRange(range);
+      }
+    };
+  });
   if ($('#tx-app')) {
     window.keryxTx = { tx: record, kind: txKind(record) };
     const script = document.createElement('script');
