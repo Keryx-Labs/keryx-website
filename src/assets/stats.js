@@ -18,6 +18,9 @@
     brackets: 'holder-reward/summary',
     chain: 'chain-concentration',
   };
+  const folds = ['hash', 'ai', 'tiers', 'strikes', 'brackets', 'chain', 'peers'];
+  const isOpen = (k) => $('#' + (k === 'reserve' ? 'tiers' : k)).open;
+  let goal = location.hash.slice(1);
   const cache = {},
     errors = new Set(),
     revision = {},
@@ -526,6 +529,23 @@
         ]),
       ),
   };
+  // Figure shown next to a title.
+  const count = (n, one) => fmt(n) + ' ' + one + (n === 1 ? '' : 's');
+  const peeks = {
+    // The eras of History end in the past: the title keeps the current hashrate.
+    hash: (d) =>
+      selection.hash === 'History' || !d.points.length ? null : mh(d.points.at(-1).hashrate_hps),
+    ai: (d) =>
+      count(d.totals.requests, 'request') + (selection.ai === 'All' ? '' : ' in ' + selection.ai),
+    tiers: (d) => count(d.tiers.filter((t) => t.blocks > 0).length, 'active tier'),
+    strikes: (d) => count(d.struck_one_miss + d.struck_two_plus, 'struck miner'),
+    brackets: (d) => count(d.brackets.find((b) => b.bps === 10000)?.miners || 0, 'miner') + ' at 100%',
+    chain: (d) =>
+      'Top address ' +
+      fmt(100 * Math.max(0, ...d.by_address.producers.map((p) => p.block_share)), 1) +
+      '%',
+    peers: (d) => count(d.peers.length, 'peer'),
+  };
   function render(k) {
     let data = cache[k];
     if (!data) return;
@@ -533,6 +553,10 @@
       atlas.update(data);
       return;
     }
+    const figure = peeks[k]?.(data);
+    if (figure) $('#' + k + ' .peek').textContent = figure;
+    // Drawn on opening: a chart needs the width of its section.
+    if (!isOpen(k)) return;
     const el = $('#' + k + ' .content');
     const left = [...el.querySelectorAll('.scroll')].map((e) => e.scrollLeft);
     let before = '';
@@ -633,6 +657,11 @@
       if (n === revision[k] && section) section.removeAttribute('aria-busy');
     }
     if (n !== revision[k]) return;
+    // The section named in the address was too short to reach the top before its content.
+    if (goal === k) {
+      goal = '';
+      $('#' + k).scrollIntoView();
+    }
     const name = (key) => $('#' + key + ' :is(h3, h4)')?.textContent || { geo: 'Globe' }[key];
     $('#status').textContent = errors.size
       ? 'Saved data · ' + sample.date + ' · ' + [...errors].map(name).join(', ')
@@ -644,6 +673,33 @@
   function refresh() {
     if (!document.hidden) Object.keys(urls).forEach(fetchPart);
   }
+  // Open sections last for the visit, so coming back from a record finds them again.
+  const memory = 'keryx-stats-open';
+  function unfold(k) {
+    render(k);
+    if (k === 'tiers') render('reserve');
+  }
+  try {
+    for (const k of JSON.parse(sessionStorage.getItem(memory)) || [])
+      if (folds.includes(k)) $('#' + k).open = true;
+  } catch {
+    // Nothing usable was stored.
+  }
+  for (const k of folds)
+    $('#' + k).addEventListener('toggle', () => {
+      if (isOpen(k)) unfold(k);
+      try {
+        sessionStorage.setItem(memory, JSON.stringify(folds.filter(isOpen)));
+      } catch {
+        // Storage refused: the sections start folded again.
+      }
+    });
+  $('.jump').addEventListener('click', (e) => {
+    const k = e.target.closest('a')?.hash.slice(1);
+    if (!k) return;
+    $('#' + k).open = true;
+    unfold(k);
+  });
   refresh();
   setInterval(refresh, 30000);
   window.addEventListener('online', refresh);

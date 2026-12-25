@@ -144,6 +144,7 @@
 }
 .jump {
   display: flex;
+  justify-content: center;
   gap: 12px 30px;
   flex-wrap: wrap;
   margin: 25px 0;
@@ -170,6 +171,38 @@
   font-size: 1.25rem;
   font-weight: 520;
   letter-spacing: -0.03em;
+}
+.stats details.panel {
+  padding: 0 clamp(16px, 2.5vw, 34px);
+  margin-top: 12px;
+}
+.stats details.panel[open] {
+  padding-bottom: clamp(20px, 2.5vw, 34px);
+}
+.stats details.panel > summary {
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  padding: 19px 0;
+}
+.stats details.panel > summary:after {
+  content: none;
+}
+.stats summary h3:before {
+  transition: transform 0.18s;
+}
+.stats [open] > summary h3:before {
+  transform: rotate(90deg);
+}
+.stats summary:hover h3 {
+  color: var(--green);
+}
+.stats .peek {
+  margin-left: auto;
+  color: var(--green);
+  font: 600 0.88rem var(--mono);
+}
+.stats details .options {
+  margin: 2px 0 18px;
 }
 .stats .note {
   font-family: Inter, sans-serif;
@@ -406,8 +439,7 @@
   border-color: var(--mx-green);
   color: var(--mx-bright);
 }
-.moreRows,
-.backTop {
+.moreRows {
   margin-top: 22px;
 }
 .barTrack {
@@ -730,6 +762,12 @@
   }
   .stats .options button {
     padding-inline: 8px;
+  }
+  .stats details.panel > summary {
+    column-gap: 10px;
+  }
+  .stats .peek {
+    font-size: 0.8rem;
   }
   .stats .panel {
     padding: 20px 15px;
