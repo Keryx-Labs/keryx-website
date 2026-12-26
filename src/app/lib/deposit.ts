@@ -2,11 +2,9 @@
  * Deposit for the hosted inference service — computed and signed in the browser.
  *
  * The deposit address is the P2SH of a script with two branches: the user withdraws at any time
- * with their own key; the service key can only pay one inference request per spend, with the
- * change returning to the deposit and at most `cap` sompi leaving. With a float key, the service's
- * float may also complete the last request of an output too small to leave change, taking back at
- * most what it added, and every request leaves at most 0.3 KRX of fee. The page rebuilds the script itself, so the address it funds never depends
- * on what the service says.
+ * with their own key; the service key can only pay one inference request per spend, with the rest
+ * returning to the deposit. The page rebuilds the script itself, so the address it funds never
+ * depends on what the service says.
  */
 
 import { schnorr } from "@noble/curves/secp256k1.js";
@@ -24,37 +22,29 @@ import {
   type TxForSigning,
   type Utxo,
 } from "./wallet";
+import { minimumTxFeeSompi } from "./lineup";
 
 const OP_IF = 0x63;
 const OP_ELSE = 0x67;
 const OP_ENDIF = 0x68;
 const OP_TRUE = 0x51;
-const OP_VERIFY = 0x69;
 const OP_EQUAL = 0x87;
 const OP_EQUALVERIFY = 0x88;
-const OP_ADD = 0x93;
-const OP_SUB = 0x94;
 const OP_NUMEQUALVERIFY = 0x9d;
-const OP_LESSTHANOREQUAL = 0xa1;
 const OP_CHECKSIG = 0xac;
 const OP_CHECKSIGVERIFY = 0xad;
 const OP_TXINPUTCOUNT = 0xb3;
 const OP_TXOUTPUTCOUNT = 0xb4;
-const OP_TXINPUTINDEX = 0xb9;
-const OP_TXINPUTAMOUNT = 0xbe;
 const OP_TXINPUTSPK = 0xbf;
-const OP_TXOUTPUTAMOUNT = 0xc2;
 const OP_TXOUTPUTSPK = 0xc3;
+const OP_0 = 0x00;
+const OP_1 = 0x51;
+const OP_2 = 0x52;
 const OP_PUSHDATA1 = 0x4c;
 
 const SIG_HASH_ALL = 0x01;
 const MAX_SEQUENCE = BigInt("18446744073709551615");
 const SUBNETWORK_ID_NATIVE = "0000000000000000000000000000000000000000";
-
-/** Network minimum fee of any transaction, in sompi. */
-export const MIN_TX_FEE_SOMPI = 30_000_000;
-/** Most fee a request paid from a deposit with a float may leave to the network. */
-const MAX_REQUEST_FEE_SOMPI = 30_000_000;
 
 function toHex(bytes: Uint8Array): string {
   return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
@@ -68,101 +58,39 @@ function pushData(data: Uint8Array): number[] {
   throw new Error("data too long for a script push");
 }
 
-/** Pushes a non-negative integer the way the node's script builder does. */
-function pushNumber(n: number): number[] {
-  if (!Number.isSafeInteger(n) || n < 0) throw new Error("invalid script number");
-  if (n === 0) return [0x00];
-  if (n <= 16) return [0x50 + n];
-  const bytes: number[] = [];
-  let rest = BigInt(n);
-  while (rest > 0n) {
-    bytes.push(Number(rest & 0xffn));
-    rest >>= 8n;
-  }
-  // The top bit is the sign: a set top bit needs one more zero byte to stay positive.
-  if (bytes[bytes.length - 1] & 0x80) bytes.push(0x00);
-  return pushData(Uint8Array.from(bytes));
-}
-
 export interface Deposit {
   /** Redeem script, hex. */
   script: string;
   /** scriptPublicKey of the deposit address, hex. */
   scriptPublicKey: string;
   address: string;
-  capSompi: number;
-  /** The float key, when the deposit accepts a float-completed last request. */
-  floatPubkey: string | null;
 }
 
-/**
- * Builds the deposit for a user key, a service key, an optional float key (all 32-byte x-only,
- * hex) and a per-request cap in sompi.
- */
-export function buildDeposit(
-  userPubkeyHex: string,
-  servicePubkeyHex: string,
-  capSompi: number,
-  floatPubkeyHex: string | null = null
-): Deposit {
+/** Builds the deposit of a user key and a service key (32-byte x-only, hex). */
+export function buildDeposit(userPubkeyHex: string, servicePubkeyHex: string): Deposit {
   const hex64 = /^[0-9a-fA-F]{64}$/;
-  if (!hex64.test(userPubkeyHex) || !hex64.test(servicePubkeyHex) || (floatPubkeyHex !== null && !hex64.test(floatPubkeyHex))) {
+  if (!hex64.test(userPubkeyHex) || !hex64.test(servicePubkeyHex)) {
     throw new Error("public keys must be 64 hex characters");
   }
-  const userHex = userPubkeyHex.toLowerCase();
-  const serviceHex = servicePubkeyHex.toLowerCase();
-  const floatHex = floatPubkeyHex === null ? null : floatPubkeyHex.toLowerCase();
-  if (userHex === serviceHex) throw new Error("the user and service keys must differ");
-  if (floatHex !== null && (floatHex === userHex || floatHex === serviceHex)) {
-    throw new Error("the float key must differ from the user and service keys");
-  }
-  if (!Number.isSafeInteger(capSompi) || capSompi <= 0) throw new Error("the cap must be a positive amount");
+  const user = hexToBytes(userPubkeyHex.toLowerCase());
+  const service = hexToBytes(servicePubkeyHex.toLowerCase());
+  if (userPubkeyHex.toLowerCase() === servicePubkeyHex.toLowerCase()) throw new Error("the user and service keys must differ");
   // A script public key as the introspection opcodes push it: big-endian version, then the script.
   const vault = Uint8Array.from([0x00, 0x00, ...hexToBytes(INFERENCE_VAULT_SCRIPT_HEX)]);
-  const head = [OP_IF, ...pushData(hexToBytes(userHex)), OP_CHECKSIG, OP_ELSE, ...pushData(hexToBytes(serviceHex)), OP_CHECKSIGVERIFY];
-  const body =
-    floatHex === null
-      ? [
-          OP_TXINPUTCOUNT, ...pushNumber(1), OP_NUMEQUALVERIFY,
-          OP_TXOUTPUTCOUNT, ...pushNumber(2), OP_NUMEQUALVERIFY,
-          ...pushNumber(1), OP_TXOUTPUTSPK, ...pushData(vault), OP_EQUALVERIFY,
-          OP_TXINPUTINDEX, OP_TXINPUTSPK, ...pushNumber(0), OP_TXOUTPUTSPK, OP_EQUALVERIFY,
-          OP_TXINPUTINDEX, OP_TXINPUTAMOUNT, ...pushNumber(0), OP_TXOUTPUTAMOUNT, OP_SUB,
-          ...pushNumber(capSompi), OP_LESSTHANOREQUAL,
-        ]
-      : (() => {
-          const floatSpk = Uint8Array.from([0x00, 0x00, 0x20, ...hexToBytes(floatHex), OP_CHECKSIG]);
-          return [
-            OP_TXINPUTINDEX, ...pushNumber(0), OP_NUMEQUALVERIFY,
-            OP_TXOUTPUTCOUNT, ...pushNumber(2), OP_NUMEQUALVERIFY,
-            ...pushNumber(1), OP_TXOUTPUTSPK, ...pushData(vault), OP_EQUALVERIFY,
-            ...pushNumber(0), OP_TXOUTPUTSPK, ...pushNumber(0), OP_TXINPUTSPK, OP_EQUAL,
-            OP_IF,
-            OP_TXINPUTCOUNT, ...pushNumber(1), OP_NUMEQUALVERIFY,
-            ...pushNumber(0), OP_TXINPUTAMOUNT, ...pushNumber(0), OP_TXOUTPUTAMOUNT, OP_SUB,
-            ...pushNumber(1), OP_TXOUTPUTAMOUNT, OP_SUB, ...pushNumber(MAX_REQUEST_FEE_SOMPI), OP_LESSTHANOREQUAL, OP_VERIFY,
-            ...pushNumber(0), OP_TXINPUTAMOUNT, ...pushNumber(0), OP_TXOUTPUTAMOUNT, OP_SUB,
-            ...pushNumber(capSompi), OP_LESSTHANOREQUAL,
-            OP_ELSE,
-            OP_TXINPUTCOUNT, ...pushNumber(2), OP_NUMEQUALVERIFY,
-            ...pushNumber(1), OP_TXINPUTSPK, ...pushData(floatSpk), OP_EQUALVERIFY,
-            ...pushNumber(0), OP_TXOUTPUTSPK, ...pushData(floatSpk), OP_EQUALVERIFY,
-            ...pushNumber(0), OP_TXOUTPUTAMOUNT, ...pushNumber(1), OP_TXINPUTAMOUNT, OP_LESSTHANOREQUAL, OP_VERIFY,
-            ...pushNumber(0), OP_TXINPUTAMOUNT, ...pushNumber(1), OP_TXINPUTAMOUNT, OP_ADD,
-            ...pushNumber(0), OP_TXOUTPUTAMOUNT, OP_SUB, ...pushNumber(1), OP_TXOUTPUTAMOUNT, OP_SUB,
-            ...pushNumber(MAX_REQUEST_FEE_SOMPI), OP_LESSTHANOREQUAL, OP_VERIFY,
-            ...pushNumber(0), OP_TXINPUTAMOUNT, ...pushNumber(capSompi), OP_LESSTHANOREQUAL,
-            OP_ENDIF,
-          ];
-        })();
-  const script = Uint8Array.from([...head, ...body, OP_ENDIF]);
+  const script = Uint8Array.from([
+    OP_IF, ...pushData(user), OP_CHECKSIG,
+    OP_ELSE, ...pushData(service), OP_CHECKSIGVERIFY,
+    OP_TXINPUTCOUNT, OP_1, OP_NUMEQUALVERIFY,
+    OP_TXOUTPUTCOUNT, OP_2, OP_NUMEQUALVERIFY,
+    OP_1, OP_TXOUTPUTSPK, ...pushData(vault), OP_EQUALVERIFY,
+    OP_0, OP_TXINPUTSPK, OP_0, OP_TXOUTPUTSPK, OP_EQUAL,
+    OP_ENDIF,
+  ]);
   const hash = blake2b(script, { dkLen: 32 });
   return {
     script: toHex(script),
     scriptPublicKey: toHex(buildP2SHScript(hash)),
     address: encodeKeryxAddress(ADDRESS_VERSION_SCRIPT_HASH, hash),
-    capSompi,
-    floatPubkey: floatHex,
   };
 }
 
@@ -173,17 +101,21 @@ export function buildDeposit(
 export function signDepositAuth(
   network: string,
   userPubkeyHex: string,
-  capSompi: number,
   dailySompi: number,
   timestamp: number,
   privateKeyHex: string
 ): string {
-  const text = `KeryxDepositAuthV1|${network}|${userPubkeyHex.toLowerCase()}|${capSompi}|${dailySompi}|${timestamp}`;
+  const text = `KeryxDepositAuthV2|${network}|${userPubkeyHex.toLowerCase()}|${dailySompi}|${timestamp}`;
   return toHex(schnorr.sign(sha256(new TextEncoder().encode(text)), hexToBytes(privateKeyHex)));
 }
 
 /** Most deposit outputs one withdrawal spends: more would pass the network's mass limit. */
 export const MAX_WITHDRAW_INPUTS = 50;
+
+/** Network fee of a withdrawal of `inputs` deposit outputs at `daa`; their script makes them larger than a wallet's. */
+export function withdrawFeeSompi(daa: number, inputs: number): number {
+  return Math.max(minimumTxFeeSompi(daa), (600 + 1_400 * inputs) * 100);
+}
 
 /**
  * Withdraws the largest confirmed deposit outputs, up to MAX_WITHDRAW_INPUTS, to `toAddress`,
@@ -194,8 +126,8 @@ export function buildWithdrawTx(
   utxos: Utxo[],
   toAddress: string,
   privateKeyHex: string,
-  feeSompi = MIN_TX_FEE_SOMPI
-): { tx: SignedTx; totalIn: number; amount: number; remaining: number } {
+  daa: number
+): { tx: SignedTx; totalIn: number; amount: number; feeSompi: number; remaining: number } {
   const confirmed = utxos
     .filter((u) => u.block_daa_score > 0 && u.script_public_key.toLowerCase() === deposit.scriptPublicKey)
     .sort((a, b) => b.amount_sompi - a.amount_sompi);
@@ -203,6 +135,7 @@ export function buildWithdrawTx(
   if (spendable.length === 0) throw new Error("The deposit holds no confirmed funds.");
   const totalIn = spendable.reduce((sum, u) => sum + u.amount_sompi, 0);
   if (!Number.isSafeInteger(totalIn)) throw new Error("deposit total outside the safe integer range");
+  const feeSompi = withdrawFeeSompi(daa, spendable.length);
   const amount = totalIn - feeSompi;
   if (amount <= 0) throw new Error("The deposit does not cover the network fee.");
 
@@ -248,6 +181,7 @@ export function buildWithdrawTx(
     tx: { version: 0, inputs, outputs, lock_time: 0, subnetwork_id: SUBNETWORK_ID_NATIVE, gas: 0, payload: "" },
     totalIn,
     amount,
+    feeSompi,
     remaining: confirmed.length - spendable.length,
   };
 }
