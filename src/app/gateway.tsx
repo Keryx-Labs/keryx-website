@@ -184,6 +184,7 @@ interface PricedModel {
   id: string;
   name: string;
   price: string;
+  tokens?: string;
   terms?: X402Terms;
 }
 
@@ -192,19 +193,54 @@ interface ListedModel {
   keryx?: { name?: string; price_usd?: string | null; x402?: X402Terms | null };
 }
 
+/** The request whose price is shown: a short prompt and an answer of up to this many tokens. */
+const TYPICAL_ANSWER_TOKENS = 1024;
+
+const isSolana = (network: string) => network.startsWith("solana:");
+
+/** USDC price of a short prompt and `answerTokens`, payment fee included, on Solana when the gateway takes it. */
+function typicalPrice(terms: X402Terms, answerTokens: number): string {
+  const fees = Object.entries(terms.payment_fee_usd);
+  const fee = Number((fees.find(([network]) => isSolana(network)) ?? fees[0])?.[1] ?? 0);
+  const micros =
+    terms.minimum_prompt_tokens * Number(terms.usd_per_million_prompt_tokens) +
+    answerTokens * Number(terms.usd_per_million_answer_tokens);
+  return `$${((Math.ceil(micros - 1e-6) + Math.ceil(fee * 1e6 - 1e-6)) / 1e6).toFixed(6)}`;
+}
+
 /** A model with its price: the network's, or one fixed by the operator. Undefined when it is not for sale. */
 function priced({ id, keryx }: ListedModel): PricedModel | undefined {
   const name = keryx?.name ?? id;
   if (keryx?.x402) {
     const { usd_per_million_prompt_tokens: read, usd_per_million_answer_tokens: written } = keryx.x402;
-    return { id, name, price: `$${read} in · $${written} out`, terms: keryx.x402 };
+    return {
+      id,
+      name,
+      price: typicalPrice(keryx.x402, TYPICAL_ANSWER_TOKENS),
+      tokens: `$${read} in · $${written} out`,
+      terms: keryx.x402,
+    };
   }
   return typeof keryx?.price_usd === "string" ? { id, name, price: `$${keryx.price_usd} per request` } : undefined;
 }
 
+/** The decision models, which the gateway serves without listing them. Their answer adds nothing to the price. */
+function decisionModels(terms: X402Terms): PricedModel[] {
+  return LINEUP_H19.filter((m) => m.decision && m.usdPerKtok !== undefined).map((m) => {
+    const read = String(m.usdPerKtok! / 1e5);
+    return {
+      id: `keryx-t${m.tier}`,
+      name: `${m.model} (decisions)`,
+      price: typicalPrice({ ...terms, usd_per_million_prompt_tokens: read }, 0),
+      tokens: `$${read} in`,
+      terms,
+    };
+  });
+}
+
 const feeText = (fees: Record<string, string>) =>
   Object.entries(fees)
-    .map(([network, usd]) => `$${usd} on ${network.startsWith("solana:") ? "Solana" : "Base"}`)
+    .map(([network, usd]) => `$${usd} on ${isSolana(network) ? "Solana" : "Base"}`)
     .join(", ");
 
 /** Pay per request in USDC: no account, no deposit, no wallet on this site. */
@@ -214,9 +250,11 @@ function X402Card() {
     if (!X402_URL) return;
     fetch(`${X402_URL}/v1/models`)
       .then((response) => response.json())
-      .then((body: { data?: ListedModel[] }) =>
-        setModels((body.data ?? []).map(priced).filter((m): m is PricedModel => m !== undefined))
-      )
+      .then((body: { data?: ListedModel[] }) => {
+        const listed = (body.data ?? []).map(priced).filter((m): m is PricedModel => m !== undefined);
+        const terms = listed.find((m) => m.terms)?.terms;
+        setModels([...(terms ? decisionModels(terms) : []), ...listed].sort((a, b) => a.id.localeCompare(b.id)));
+      })
       .catch(() => setModels([]));
   }, []);
   const terms = models?.find((m) => m.terms)?.terms;
@@ -238,6 +276,13 @@ function X402Card() {
       {X402_URL && (
         <>
           <Code label="Endpoint, OpenAI-compatible">{`${X402_URL}/v1`}</Code>
+          {terms && (
+            <p>
+              Price per request on {Object.keys(terms.payment_fee_usd).some(isSolana) ? "Solana" : "Base"}, payment fee
+              included, for a prompt of up to {terms.minimum_prompt_tokens.toLocaleString("en-US")} tokens and an answer of
+              up to {TYPICAL_ANSWER_TOKENS.toLocaleString("en-US")}. Longer requests cost more.
+            </p>
+          )}
           {models && models.length > 0 && (
             <div className={v6.list}>
               {models.map((m) => (
@@ -249,14 +294,19 @@ function X402Card() {
             </div>
           )}
           {terms && (
-            <Facts
-              rows={[
-                ["Prices", "network prices, per million tokens"],
-                ["Prompt", `counted from ${terms.minimum_prompt_tokens.toLocaleString("en-US")} tokens`],
-                ["Answer", "counted as max_tokens"],
-                ["Payment fee", `${feeText(terms.payment_fee_usd)}, per request`],
-              ]}
-            />
+            <details>
+              <summary>Prices by token</summary>
+              <Facts
+                rows={[
+                  ...models!.flatMap((m): [string, string][] => (m.tokens ? [[m.name, m.tokens]] : [])),
+                  ["Unit", "per million tokens, before the payment fee"],
+                  ["Prompt", `counted from ${terms.minimum_prompt_tokens.toLocaleString("en-US")} tokens`],
+                  ["Answer", "counted as max_tokens"],
+                  ["Decisions", "POST /v1/decide"],
+                  ["Payment fee", `${feeText(terms.payment_fee_usd)}, per request`],
+                ]}
+              />
+            </details>
           )}
           <Code label="Example with the x402 fetch client, Node">{`import { wrapFetchWithPaymentFromConfig } from "@x402/fetch";
 import { ExactEvmScheme } from "@x402/evm/exact/client";
