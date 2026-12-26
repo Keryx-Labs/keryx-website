@@ -9,7 +9,7 @@ import {
   type ReactNode,
 } from "react";
 import { deriveKey, type WalletKey } from "@/lib/wallet";
-import { saveSession, loadSession, clearSession, hasSession } from "@/lib/session";
+import { isPasswordOf, listWallets, openWallet, removeWallet, renameWallet, saveWallet, type SavedWallet } from "@/lib/session";
 import { forgetOpen, isKeptOpen, keepOpen, reopen, touchOpen } from "@/lib/keepOpen";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -22,24 +22,25 @@ export interface WalletState {
 interface WalletContextValue {
   /** Decrypted wallet — null when locked or no session. */
   wallet: WalletState | null;
-  /** True when an encrypted session exists in localStorage (ready to unlock with password). */
-  sessionExists: boolean;
+  /** Wallets saved in this browser, the one opened last first. */
+  wallets: SavedWallet[];
   /** True while a wallet left open on the previous page is being reopened. */
   reopening: boolean;
   /**
-   * First-time setup: encrypt the mnemonic with the given password and unlock.
+   * Save a wallet, encrypted with the given password, and unlock it.
    */
-  setup: (mnemonic: string, password: string) => Promise<void>;
+  setup: (mnemonic: string, password: string, name: string) => Promise<void>;
   /**
-   * Unlock an existing session using the password.
+   * Unlock a saved wallet using its password.
    * Returns false if the password is wrong.
    */
-  unlock: (password: string) => Promise<boolean>;
+  unlock: (id: string, password: string) => Promise<boolean>;
   /** Whether `password` is the one of the open wallet. */
   checkPassword: (password: string) => Promise<boolean>;
-  /** Clear the session and lock the wallet. */
-  disconnect: () => void;
-  /** Lock the wallet; the encrypted session stays, so the password alone reopens it. */
+  rename: (id: string, name: string) => void;
+  /** Delete a saved wallet from this browser, and lock it if it is open. */
+  remove: (id: string) => void;
+  /** Lock the wallet; it stays saved, so its password alone reopens it. */
   lock: () => void;
 }
 
@@ -47,22 +48,25 @@ interface WalletContextValue {
 
 const WalletCtx = createContext<WalletContextValue | null>(null);
 
-// Re-lock the wallet after this much user inactivity. The encrypted session
+// Re-lock the wallet after this much user inactivity. The encrypted wallet
 // stays in localStorage, so the user only has to re-enter their password.
 const AUTO_LOCK_MS = 15 * 60 * 1000;
 
 export function WalletProvider({ children }: { children: ReactNode }) {
   const [wallet, setWallet]               = useState<WalletState | null>(null);
-  const [sessionExists, setSessionExists] = useState(false);
+  const [wallets, setWallets]             = useState<SavedWallet[]>([]);
   const [reopening, setReopening]         = useState(isKeptOpen);
 
-  // Initialise sessionExists on the client only (localStorage is not available in SSR).
+  // Read the saved wallets on the client only (localStorage is not available in SSR).
   useEffect(() => {
-    setSessionExists(hasSession());
+    setWallets(listWallets());
     if (!isKeptOpen()) return;
     reopen(AUTO_LOCK_MS)
       .then((mnemonic) => {
-        if (mnemonic && hasSession()) setWallet({ key: deriveKey(mnemonic), mnemonic });
+        if (!mnemonic) return;
+        const key = deriveKey(mnemonic);
+        if (listWallets().some((w) => w.address === key.address)) setWallet({ key, mnemonic });
+        else forgetOpen();
       })
       .finally(() => setReopening(false));
   }, []);
@@ -95,42 +99,51 @@ export function WalletProvider({ children }: { children: ReactNode }) {
     };
   }, [wallet]);
 
-  const setup = useCallback(async (mnemonic: string, password: string) => {
+  const setup = useCallback(async (mnemonic: string, password: string, name: string) => {
     const key = deriveKey(mnemonic);
-    await saveSession(mnemonic, password);
+    await saveWallet(mnemonic, key.address, password, name);
     await keepOpen(mnemonic);
     setWallet({ key, mnemonic });
-    setSessionExists(true);
+    setWallets(listWallets());
   }, []);
 
-  const unlock = useCallback(async (password: string): Promise<boolean> => {
-    const mnemonic = await loadSession(password);
+  const unlock = useCallback(async (id: string, password: string): Promise<boolean> => {
+    const mnemonic = await openWallet(id, password, (m) => deriveKey(m).address);
     if (!mnemonic) return false;
     const key = deriveKey(mnemonic);
     await keepOpen(mnemonic);
+    setWallets(listWallets());
     setWallet({ key, mnemonic });
     return true;
   }, []);
 
   const checkPassword = useCallback(
-    async (password: string) => wallet !== null && (await loadSession(password)) === wallet.mnemonic,
+    async (password: string) => wallet !== null && isPasswordOf(wallet.key.address, wallet.mnemonic, password),
     [wallet],
   );
 
-  const disconnect = useCallback(() => {
-    clearSession();
+  const rename = useCallback((id: string, name: string) => {
+    renameWallet(id, name);
+    setWallets(listWallets());
+  }, []);
+
+  const remove = useCallback((id: string) => {
+    const open = listWallets().find((w) => w.id === id)?.address === wallet?.key.address;
+    removeWallet(id);
+    setWallets(listWallets());
+    if (!wallet || !open) return;
     forgetOpen();
     setWallet(null);
-    setSessionExists(false);
-  }, []);
+  }, [wallet]);
 
   const lock = useCallback(() => {
     forgetOpen();
+    setWallets(listWallets());
     setWallet(null);
   }, []);
 
   return (
-    <WalletCtx.Provider value={{ wallet, sessionExists, reopening, setup, unlock, checkPassword, disconnect, lock }}>
+    <WalletCtx.Provider value={{ wallet, wallets, reopening, setup, unlock, checkPassword, rename, remove, lock }}>
       {children}
     </WalletCtx.Provider>
   );

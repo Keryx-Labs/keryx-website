@@ -15,7 +15,7 @@ import { api, type UtxoEntry } from "@/lib/api";
 import { broadcastSpend, conflictingOutpoint, spendableUtxos, withoutSpent } from "@/lib/broadcast";
 import { useWallet } from "@/context/WalletContext";
 import { loadRecipients, saveRecipients, MAX_NAME, MAX_RECIPIENTS, type Recipient } from "@/lib/recipients";
-import WalletUnlock from "@/components/WalletUnlock";
+import WalletUnlock, { REMOVE_WARNING } from "@/components/WalletUnlock";
 import { transactionFeeSompi } from "@/lib/lineup";
 import WalletSoftware from "@/components/WalletSoftware";
 import v6 from "@/v6";
@@ -178,8 +178,9 @@ function compoundCost(count: number, daa: number): CompoundCost {
 // ── Dashboard ─────────────────────────────────────────────────────────────────
 
 function Dashboard() {
-  const { wallet, checkPassword, disconnect, lock } = useWallet();
+  const { wallet, wallets, checkPassword, remove, lock } = useWallet();
   const key = wallet!.key;
+  const savedWallet = wallets.find((w) => w.address === key.address);
 
   // Balance — refreshed every 15s (single u64, negligible bandwidth)
   const [balanceSompi, setBalanceSompi]   = useState<number | null>(null);
@@ -545,13 +546,20 @@ function Dashboard() {
     <div className={v6.page}>
       <div className={v6.hero}>
         <div>
-          <div className={v6.eyebrow}>Keryx {IS_TESTNET ? "testnet" : "mainnet"}</div>
+          <div className={v6.eyebrow}>Keryx {IS_TESTNET ? "testnet" : "mainnet"}{savedWallet && ` · ${savedWallet.name}`}</div>
           <h1>Keryx Wallet</h1>
           <div className={v6.lead}>Manage KRX, consolidate mining payouts and authorise your miners.</div>
         </div>
         <div className={v6.actions}>
-          <button onClick={lock} className={`${v6.btn} ${v6.small}`} title="Your password reopens the wallet">Lock</button>
-          <button onClick={disconnect} className={`${v6.btn} ${v6.small} ${v6.danger}`} title="Removes the wallet from this browser">Disconnect</button>
+          <button onClick={lock} disabled={sendBusy || compoundBusy} className={`${v6.btn} ${v6.small}`} title="Your password reopens the wallet">Lock</button>
+          <button
+            onClick={() => { if (savedWallet && window.confirm(REMOVE_WARNING)) remove(savedWallet.id); }}
+            disabled={sendBusy || compoundBusy}
+            className={`${v6.btn} ${v6.small} ${v6.danger}`}
+            title="Removes this wallet from this browser"
+          >
+            Remove
+          </button>
         </div>
       </div>
 
@@ -583,11 +591,19 @@ function Dashboard() {
                 )}
               </>
             )}
-            <span className={v6.label}>Your KRX address</span>
+            <span className={v6.label}>{savedWallet ? `Address of ${savedWallet.name}` : "Your KRX address"}</span>
             <div className={v6.code}>{key.address}</div>
             <div className={v6.actions} style={{ marginTop: 14 }}>
               <button onClick={handleCopyAddr} className={`${v6.btn} ${v6.small}`}>
                 {addrCopied ? "Copied" : "Copy address"}
+              </button>
+              <button
+                onClick={lock}
+                disabled={sendBusy || compoundBusy}
+                className={`${v6.btn} ${v6.small}`}
+                title="Locks this wallet, then lets you pick another"
+              >
+                Switch wallet
               </button>
             </div>
             <div className={v6.note}>Derivation path: m/44&apos;/111111&apos;/0&apos;/0/0</div>

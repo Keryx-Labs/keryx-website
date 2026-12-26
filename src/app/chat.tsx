@@ -231,7 +231,7 @@ const markdownComponents = {
 };
 
 function Chat() {
-  const { wallet, lock } = useWallet();
+  const { wallet, wallets, lock } = useWallet();
   const walletKey = wallet?.key ?? null;
 
   const [conversations, setConversations] = useState<Conversation[]>([]);
@@ -293,6 +293,8 @@ function Chat() {
     setLoaded(false);
     setConversations([]);
     setActiveId(null);
+    setBalance(null);
+    setError(null);
     if (!walletKey) return;
     let cancelled = false;
     loadConversations(walletKey.address, walletKey.privateKeyHex).then((stored) => {
@@ -768,6 +770,23 @@ function Chat() {
       <aside
         className={`${sidebarOpen ? "flex" : "hidden"} md:flex flex-col w-64 shrink-0 border-r ${v6.side}`}
       >
+        <div className="p-3 border-b flex flex-col gap-1.5 text-xs" style={{ borderColor: "var(--mx-border)", color: "var(--mx-dim)" }}>
+          <div className="flex items-center justify-between">
+            <b style={{ color: "var(--mx-bright)" }}>{wallets.find((w) => w.address === walletKey.address)?.name}</b>
+            <span style={{ color: hasFunds ? "var(--mx-mid)" : "var(--mx-error)" }}>
+              {balance !== null ? `${sompiToKrx(balance)} KRX` : "…"}
+            </span>
+          </div>
+          <span style={{ wordBreak: "break-all" }}>{walletKey.address}</span>
+          <button
+            onClick={lock}
+            disabled={sending}
+            className={`${v6.btn} ${v6.small} w-full`}
+            title="Locks this wallet, then lets you pick another"
+          >
+            Switch wallet
+          </button>
+        </div>
         <div className="p-3">
           <button
             onClick={() => { setActiveId(null); setError(null); setSidebarOpen(false); }}
@@ -809,13 +828,6 @@ function Chat() {
         <div className="p-3 border-t flex flex-col gap-1.5 text-xs" style={{ borderColor: "var(--mx-border)", color: "var(--mx-dim)" }}>
           <span style={{ color: "var(--mx-mid)" }}>Sealed end to end</span>
           <span>History is kept in this browser only.</span>
-          <span className="truncate" title={walletKey.address}>{walletKey.address}</span>
-          <div className="flex items-center justify-between">
-            <span style={{ color: hasFunds ? "var(--mx-mid)" : "var(--mx-error)" }}>
-              {balance !== null ? `${sompiToKrx(balance)} KRX` : "…"}
-            </span>
-            <button onClick={lock} className="hover:underline" title="Locks the wallet; your password reopens it">lock wallet</button>
-          </div>
         </div>
       </aside>
 

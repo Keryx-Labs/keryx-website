@@ -194,6 +194,43 @@
   margin-top: 26px;
 }
 
+.kx-wallets {
+  display: grid;
+  gap: 10px;
+  margin-top: 16px;
+}
+.kx-wallets label {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 15px;
+  border: 1px solid var(--mx-border);
+  border-radius: 9px;
+  cursor: pointer;
+}
+.kx-wallets label:has(:checked) {
+  border-color: var(--mx-green);
+}
+.kx-wallets input[type='radio'] {
+  flex: none;
+  width: 16px;
+  min-width: 0;
+  height: 16px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--mx-green);
+}
+.kx-wallets span {
+  min-width: 0;
+}
+.kx-wallets small {
+  display: block;
+  margin-top: 3px;
+  color: var(--mx-dim);
+  word-break: break-all;
+}
+
 .kx-breakdown {
   margin-top: 24px;
 }

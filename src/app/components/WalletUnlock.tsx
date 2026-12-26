@@ -4,10 +4,10 @@
  * WalletUnlock — reusable inline card that gates any page requiring a wallet.
  *
  * Behaviour:
- *  - No session → HomeScreen (Create / Import choice)
+ *  - No saved wallet → HomeScreen (Create / Import choice)
  *  - Create flow → mnemonic display + confirmation + password setup
  *  - Import flow → mnemonic input + password setup
- *  - Session exists but wallet locked → password-only unlock
+ *  - Saved wallets but none open → pick one, password-only unlock
  *  - Wallet already unlocked → renders nothing
  */
 
@@ -16,6 +16,7 @@ import { createMnemonic, isValidMnemonic, deriveKey, IS_TESTNET } from "@/lib/wa
 import WalletSoftware from "@/components/WalletSoftware";
 import v6 from "@/v6";
 import { useWallet } from "@/context/WalletContext";
+import { MAX_WALLET_NAME } from "@/lib/session";
 
 // ── Shared primitives ─────────────────────────────────────────────────────────
 
@@ -123,13 +124,17 @@ const Err = ({ children }: { children: React.ReactNode }) => <div className={`${
 // ── Password fields (shared by Create + Import) ───────────────────────────────
 
 function PasswordFields({
-  password, setPassword, confirm, setConfirm,
+  name, setName, password, setPassword, confirm, setConfirm,
 }: {
+  name: string;     setName:     (v: string) => void;
   password: string; setPassword: (v: string) => void;
   confirm: string;  setConfirm:  (v: string) => void;
 }) {
   return (
     <>
+      <Field label="Wallet name (optional)">
+        <StyledInput value={name} onChange={(v) => setName(v.slice(0, MAX_WALLET_NAME))} placeholder="For example: Mining" />
+      </Field>
       <Field label="Session password (min. 6 characters)">
         <StyledInput type="password" value={password} onChange={setPassword} placeholder="••••••••" />
       </Field>
@@ -145,9 +150,9 @@ function PasswordFields({
 
 // ── Home screen ───────────────────────────────────────────────────────────────
 
-function HomeScreen({ onCreate, onImport }: { onCreate: () => void; onImport: () => void }) {
+function HomeScreen({ onCreate, onImport, onBack }: { onCreate: () => void; onImport: () => void; onBack?: () => void }) {
   return (
-    <Screen title="Keryx Wallet" lead="A client-side wallet: private keys stay in your browser and never leave your machine.">
+    <Screen title="Keryx Wallet" lead="A client-side wallet: private keys stay in your browser and never leave your machine." onBack={onBack}>
       <section className={v6.panel}>
         <h3>Open a wallet</h3>
         <Btn onClick={onCreate}>Create a new wallet</Btn>
@@ -164,6 +169,7 @@ function CreateScreen({ onBack }: { onBack: () => void }) {
   const [mnemonic]          = useState(() => createMnemonic());
   const [confirmed, setConfirmed] = useState(false);
   const [copied, setCopied]       = useState(false);
+  const [name, setName]           = useState("");
   const [password, setPassword]   = useState("");
   const [confirm, setConfirm]     = useState("");
   const [loading, setLoading]     = useState(false);
@@ -186,7 +192,7 @@ function CreateScreen({ onBack }: { onBack: () => void }) {
     setLoading(true);
     setError("");
     try {
-      await setup(mnemonic, password);
+      await setup(mnemonic, password, name);
     } catch (e) {
       setError(String(e));
       setLoading(false);
@@ -222,6 +228,7 @@ function CreateScreen({ onBack }: { onBack: () => void }) {
             mnemonic on future visits.
           </p>
           <PasswordFields
+            name={name}         setName={setName}
             password={password} setPassword={setPassword}
             confirm={confirm}   setConfirm={setConfirm}
           />
@@ -240,6 +247,7 @@ function CreateScreen({ onBack }: { onBack: () => void }) {
 function ImportScreen({ onBack }: { onBack: () => void }) {
   const { setup } = useWallet();
   const [mnemonic, setMnemonic] = useState("");
+  const [name, setName]         = useState("");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm]   = useState("");
   const [loading, setLoading]   = useState(false);
@@ -253,7 +261,7 @@ function ImportScreen({ onBack }: { onBack: () => void }) {
     setLoading(true);
     setError("");
     try {
-      await setup(mnemonic.trim(), password);
+      await setup(mnemonic.trim(), password, name);
     } catch (e) {
       setError(String(e));
       setLoading(false);
@@ -280,6 +288,7 @@ function ImportScreen({ onBack }: { onBack: () => void }) {
 
         {mnemonicOk && (
           <PasswordFields
+            name={name}         setName={setName}
             password={password} setPassword={setPassword}
             confirm={confirm}   setConfirm={setConfirm}
           />
@@ -291,27 +300,38 @@ function ImportScreen({ onBack }: { onBack: () => void }) {
           {loading ? "Deriving keys…" : "Open wallet"}
         </Btn>
         <div className={v6.note}>
-          The password is never stored. To remove your wallet, click &quot;Disconnect&quot; or clear browser data.
+          The password is never stored. Your other saved wallets are kept.
         </div>
       </section>
     </Screen>
   );
 }
 
-// ── Unlock (session exists) ───────────────────────────────────────────────────
+// ── Unlock a saved wallet ─────────────────────────────────────────────────────
 
-function UnlockScreen() {
-  const { unlock, disconnect } = useWallet();
+export const REMOVE_WARNING =
+  "Remove this wallet from this browser? Without its mnemonic phrase, its funds cannot be recovered.";
+
+function UnlockScreen({ onAdd }: { onAdd: () => void }) {
+  const { wallets, unlock, rename, remove } = useWallet();
+  const [picked, setPicked]     = useState<string | null>(null);
   const [password, setPassword] = useState("");
   const [loading, setLoading]   = useState(false);
   const [error, setError]       = useState("");
+  const current = wallets.find((w) => w.id === picked) ?? wallets[0];
+
+  function pick(id: string) {
+    setPicked(id);
+    setPassword("");
+    setError("");
+  }
 
   async function handleUnlock() {
     if (!password || loading) return;
     setLoading(true);
     setError("");
     try {
-      if (await unlock(password)) return;
+      if (await unlock(current.id, password)) return;
       setError("Wrong password.");
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -319,26 +339,56 @@ function UnlockScreen() {
     setLoading(false);
   }
 
+  function handleRename() {
+    const name = window.prompt("Name of this wallet", current.name);
+    if (name?.trim()) rename(current.id, name);
+  }
+
+  function handleRemove() {
+    if (!window.confirm(`${current.name}${current.address ? `\n${current.address}` : ""}\n\n${REMOVE_WARNING}`)) return;
+    remove(current.id);
+    pick("");
+  }
+
   return (
-    <Screen title="Wallet locked" lead="Enter your session password to continue.">
+    <Screen title="Wallet locked" lead="Pick a wallet and enter its password to continue.">
       <section className={v6.panel}>
-        <h3>Unlock</h3>
-        <Field label="Password">
-          <StyledInput
-            type="password"
-            value={password}
-            onChange={(v) => { setPassword(v); setError(""); }}
-            placeholder="••••••••"
-          />
-        </Field>
-        {error && <Err>{error}</Err>}
-        <Btn onClick={handleUnlock} disabled={!password || loading}>
-          {loading ? "Decrypting…" : "Unlock"}
-        </Btn>
-        <div className={v6.actions}>
-          <button onClick={disconnect} className={`${v6.btn} ${v6.small} ${v6.danger}`}>
-            Use a different wallet
+        <h3>{wallets.length > 1 ? "Your wallets" : "Unlock"}</h3>
+        <div className={v6.wallets} role="radiogroup" aria-label="Saved wallets">
+          {wallets.map((w) => (
+            <label key={w.id}>
+              <input
+                type="radio"
+                name="wallet"
+                checked={w.id === current.id}
+                disabled={loading}
+                onChange={() => pick(w.id)}
+              />
+              <span>
+                <b>{w.name}</b>
+                <small>{w.address ?? "Address shown once unlocked"}</small>
+              </span>
+            </label>
+          ))}
+        </div>
+        <form onSubmit={(e) => { e.preventDefault(); handleUnlock(); }} style={{ display: "block", margin: 0 }}>
+          <Field label={`Password of ${current.name}`}>
+            <StyledInput
+              type="password"
+              value={password}
+              onChange={(v) => { setPassword(v); setError(""); }}
+              placeholder="••••••••"
+            />
+          </Field>
+          {error && <Err>{error}</Err>}
+          <button type="submit" disabled={!password || loading} className={`${v6.btn} ${v6.primary} ${v6.block}`}>
+            {loading ? "Decrypting…" : "Unlock"}
           </button>
+        </form>
+        <div className={v6.actions}>
+          <button onClick={onAdd} disabled={loading} className={`${v6.btn} ${v6.small}`}>Add a wallet</button>
+          <button onClick={handleRename} disabled={loading} className={`${v6.btn} ${v6.small}`}>Rename</button>
+          <button onClick={handleRemove} disabled={loading} className={`${v6.btn} ${v6.small} ${v6.danger}`}>Remove</button>
         </div>
       </section>
     </Screen>
@@ -347,7 +397,7 @@ function UnlockScreen() {
 
 // ── Public component ──────────────────────────────────────────────────────────
 
-type Flow = "home" | "create" | "import";
+type Flow = "home" | "add" | "create" | "import";
 
 // Temporarily disable wallet access (create / import / unlock) while the chain
 // re-syncs and the explorer DB backfills, to keep API load off the indexer.
@@ -377,17 +427,25 @@ export default function WalletUnlock({ page = false }: { page?: boolean }) {
 }
 
 function Screens() {
-  const { wallet, sessionExists, reopening } = useWallet();
+  const { wallet, wallets, reopening } = useWallet();
   const [flow, setFlow] = useState<Flow>("home");
 
   if (WALLET_DISABLED) return <MaintenanceScreen />;
 
   if (wallet || reopening) return null;
 
-  if (sessionExists) return <UnlockScreen />;
+  const saved = wallets.length > 0;
+  if (saved && flow === "home") return <UnlockScreen onAdd={() => setFlow("add")} />;
 
-  if (flow === "create") return <CreateScreen onBack={() => setFlow("home")} />;
-  if (flow === "import") return <ImportScreen onBack={() => setFlow("home")} />;
+  const back = () => setFlow(saved ? "add" : "home");
+  if (flow === "create") return <CreateScreen onBack={back} />;
+  if (flow === "import") return <ImportScreen onBack={back} />;
 
-  return <HomeScreen onCreate={() => setFlow("create")} onImport={() => setFlow("import")} />;
+  return (
+    <HomeScreen
+      onCreate={() => setFlow("create")}
+      onImport={() => setFlow("import")}
+      onBack={saved ? () => setFlow("home") : undefined}
+    />
+  );
 }

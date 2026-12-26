@@ -269,7 +269,7 @@ function DepositIntro() {
 }
 
 function Dashboard() {
-  const { wallet } = useWallet();
+  const { wallet, wallets, lock } = useWallet();
   const key = wallet!.key;
   // The deposit is always rebuilt from the unlocked wallet's own key, never from stored data.
   const userPubkey = useMemo(() => key.publicKeyHex.slice(2).toLowerCase(), [key.publicKeyHex]);
@@ -472,8 +472,19 @@ function Dashboard() {
   const example = requestPriceH19(LINEUP_H19[2], 0, 0, 256, rate ?? KRX_RATE_INITIAL);
   const exampleCapSompi = 2 * (example.reward + example.fee);
 
+  const switchWallet = () => {
+    if (!apiKey || window.confirm("Your new API key is shown only once. Have you copied it?")) lock();
+  };
+
   return (
     <div className={v6.stack}>
+      <Card title={wallets.find((w) => w.address === key.address)?.name ?? "Your wallet"}>
+        <div className={v6.code} style={{ marginTop: 16 }}>{key.address}</div>
+        <div className={v6.actions}>
+          <button onClick={switchWallet} disabled={busy} className={`${v6.btn} ${v6.small}`}>Switch wallet</button>
+        </div>
+      </Card>
+
       {!saved && (
         <Card step={1} title="Open your account">
           {SERVICE_URL ? (

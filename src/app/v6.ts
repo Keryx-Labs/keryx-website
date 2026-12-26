@@ -41,6 +41,7 @@ const v6 = {
   stack: "kx-stack",
   total: "kx-total",
   value: "kx-value",
+  wallets: "kx-wallets",
   wide: "kx-wide",
   stepTitle: "kx-stepTitle",
   codeBox: "kx-codeBox",
