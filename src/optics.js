@@ -281,6 +281,7 @@ function exhibit(canvas, page) {
     });
     return add(new T.PlaneGeometry(size, size), face, parent, 0, 0, z);
   }
+  const TIP = 0.034;
   // Parts shared by the robots of the gateway and of the home page.
   function robots() {
     const soft = (w, h, d, r, mat, parent, x = 0, y = 0, z = 0) =>
@@ -290,31 +291,123 @@ function exhibit(canvas, page) {
       screen = coat([0.006, 0.05, 0.026], 4, 1, 0.8),
       glow = coat(mint, 2),
       halo = coat(mint, 2, 0.32);
-    // A head with a dark visor and two eyes; the drones reuse it.
+    // A bevelled armour plate: a right half outline, mirrored, extruded and centred in depth.
+    const plate = (half, depth, bevel, mat, parent, x = 0, y = 0, z = 0) => {
+      const outline = [...half, ...half.map(([u, v]) => [-u, v]).reverse()];
+      const geo = new T.ExtrudeGeometry(new T.Shape(outline.map(([u, v]) => new T.Vector2(u, v))), {
+        depth: max(0.001, depth - 2 * bevel),
+        bevelThickness: bevel,
+        bevelSize: bevel,
+        bevelOffset: -bevel,
+        bevelSegments: 3,
+      });
+      geo.translate(0, 0, bevel - depth / 2);
+      return add(geo, mat, parent, x, y, z);
+    };
+    // An armoured helmet with two camera eyes under a heavy brow; the drones reuse it.
     function face(parent, k) {
       const head = group(parent);
-      soft(1.5 * k, 1.1 * k, 1.12 * k, 0.4 * k, shell, head);
-      soft(1.23 * k, 0.76 * k, 0.3 * k, 0.14 * k, trim, head, 0, -0.01 * k, 0.45 * k);
-      soft(1.14 * k, 0.67 * k, 0.3 * k, 0.13 * k, screen, head, 0, -0.01 * k, 0.475 * k);
+      const part = (half, depth, bevel, mat, y, z) =>
+        plate(
+          half.map(([u, v]) => [u * k, v * k]),
+          depth * k,
+          bevel * k,
+          mat,
+          head,
+          0,
+          y * k,
+          z * k,
+        );
+      part(
+        [
+          [0.34, 0.56],
+          [0.6, 0.36],
+          [0.66, 0.02],
+          [0.52, -0.3],
+          [0.3, -0.42],
+        ],
+        1.02,
+        0.09,
+        shell,
+        0,
+        0,
+      );
+      part(
+        [
+          [0.57, 0.2],
+          [0.55, -0.1],
+          [0.36, -0.24],
+        ],
+        0.2,
+        0.03,
+        screen,
+        0,
+        0.5,
+      );
+      // Brow: low over the nose, higher at the temples.
+      part(
+        [
+          [0.08, 0.26],
+          [0.57, 0.33],
+          [0.62, 0.12],
+          [0.12, 0.045],
+        ],
+        0.26,
+        0.035,
+        shell,
+        0,
+        0.55,
+      );
+      part(
+        [
+          [0.07, 0.57],
+          [0.12, 0.24],
+        ],
+        0.2,
+        0.03,
+        trim,
+        0,
+        0.46,
+      );
+      // Jaw, with its vents.
+      part(
+        [
+          [0.42, -0.2],
+          [0.36, -0.42],
+          [0.2, -0.54],
+        ],
+        0.62,
+        0.05,
+        trim,
+        0,
+        0.3,
+      );
+      for (const u of [-0.16, -0.08, 0, 0.08, 0.16])
+        soft(0.026 * k, 0.13 * k, 0.03 * k, 0.012 * k, screen, head, u * k, -0.37 * k, 0.615 * k);
       const eyes = [-1, 1].map((side) => {
-        const eye = add(new T.CapsuleGeometry(0.075 * k, 0.12 * k, 6, 16), glow, head);
-        eye.position.set(0.25 * side * k, 0.05 * k, 0.625 * k);
-        eye.scale.z = 0.35;
-        return eye;
+        const lens = add(new T.TorusGeometry(0.115 * k, 0.022 * k, 10, 40), trim, head);
+        lens.position.set(0.28 * side * k, 0.01 * k, 0.6 * k);
+        const eye = add(sphere, glow, head, 0.28 * side * k, 0.01 * k, 0.6 * k);
+        eye.scale.set(0.078 * k, 0.078 * k, 0.03 * k);
+        // `open` goes from 0 to 1.
+        return { look: (open) => (eye.scale.y = 0.078 * k * open) };
       });
       for (const side of [-1, 1]) {
-        const ear = add(new T.CylinderGeometry(0.25 * k, 0.25 * k, 0.14 * k, 40), trim, head);
-        ear.position.set(0.8 * side * k, 0, 0);
-        ear.rotation.z = PI / 2;
-        const light = add(new T.TorusGeometry(0.17 * k, 0.022 * k, 8, 48), glow, head);
-        light.position.set(0.875 * side * k, 0, 0);
+        const ear = add(new T.CylinderGeometry(0.17 * k, 0.21 * k, 0.12 * k, 6), trim, head);
+        ear.position.set(0.68 * side * k, 0.04 * k, -0.04 * k);
+        ear.rotation.z = (-PI / 2) * side;
+        const light = add(new T.TorusGeometry(0.095 * k, 0.014 * k, 6, 6), glow, head);
+        light.position.set(0.745 * side * k, 0.04 * k, -0.04 * k);
         light.rotation.y = PI / 2;
       }
-      rod(new T.Vector3(0, 0.52 * k, 0), new T.Vector3(0, 0.8 * k, 0), 0.024 * k, trim, head);
-      const tip = pearl(0.075 * k, head, 0, 0.84 * k, 0, glow);
+      // One short antenna, swept back from the right side.
+      const base = new T.Vector3(0.66 * k, 0.16 * k, -0.12 * k),
+        end = new T.Vector3(0.72 * k, 0.74 * k, -0.34 * k);
+      rod(base, end, 0.018 * k, trim, head);
+      const tip = pearl(TIP * k, head, end.x, end.y, end.z, glow);
       return { head, eyes, tip };
     }
-    return { soft, shell, trim, screen, glow, halo, face };
+    return { soft, plate, shell, trim, screen, glow, halo, face };
   }
   if (page === 'home') {
     // Agents around the network core: a dollar goes in, a sealed answer comes back.
@@ -399,7 +492,7 @@ function exhibit(canvas, page) {
           0.08 * sin(t * 1.1 + n),
         );
         const blink = 1 - 0.9 * Math.exp(-((((t + n * 1.3) % 4.6) - 4) ** 2) / 0.0035);
-        eyes.forEach((e) => (e.scale.y = blink));
+        eyes.forEach((e) => e.look(blink));
         // One round: the payment out, the work, the answer back, a pause.
         const u = (t * 0.21 + n * 0.27) % 1,
           pay = u / 0.32,
@@ -421,7 +514,7 @@ function exhibit(canvas, page) {
         letter.rotation.set(0.15 * sin(t * 2), 0.5 * sin(t * 1.6 + n), 0.1);
         letter.scale.setScalar(max(0.01, min(1.15, 6 * back, 6 * (1 - back))));
         const glad = back > 0.9 || u > 0.76 ? Math.exp(-max(0, u - 0.76) * 14) : 0;
-        tip.scale.setScalar(0.075 * k * (1 + 0.9 * glad));
+        tip.scale.setScalar(TIP * k * (1 + 0.9 * glad));
         head.position.y += 0.1 * glad * abs(sin(t * 9));
         glowing += max(0, 1 - abs(u - 0.36) * 9);
       });
@@ -643,33 +736,106 @@ function exhibit(canvas, page) {
       });
     });
   } else if (page === 'gateway') {
-    const { soft, shell, trim, screen, glow, halo, face } = robots();
+    const { soft, plate, shell, trim, screen, glow, halo, face } = robots();
     const bot = group(),
       main = face(bot, 1);
     main.head.position.y = 0.52;
-    const smile = add(new T.TorusGeometry(0.13, 0.019, 8, 28, PI), glow, main.head, 0, -0.13, 0.63);
-    smile.rotation.z = PI;
-    smile.scale.z = 0.4;
-    add(new T.CylinderGeometry(0.17, 0.21, 0.2, 32), trim, bot, 0, -0.1, 0);
+    add(new T.CylinderGeometry(0.13, 0.17, 0.24, 20), trim, bot, 0, -0.03, -0.02);
+    for (const side of [-1, 1])
+      rod(
+        new T.Vector3(0.17 * side, 0.08, 0.1),
+        new T.Vector3(0.27 * side, -0.24, 0.12),
+        0.028,
+        shell,
+        bot,
+      );
     const torso = group(bot);
     torso.position.y = -0.62;
-    soft(1.02, 0.86, 0.76, 0.33, shell, torso);
-    const badge = add(new T.CylinderGeometry(0.25, 0.25, 0.09, 48), screen, torso, 0, 0.02, 0.37);
+    plate(
+      [
+        [0.3, 0.45],
+        [0.6, 0.32],
+        [0.55, 0.02],
+        [0.3, -0.26],
+      ],
+      0.66,
+      0.07,
+      shell,
+      torso,
+    );
+    // Chest plates on both sides of the badge, then a segmented waist.
+    plate(
+      [
+        [0.2, 0.36],
+        [0.47, 0.28],
+        [0.42, 0.02],
+        [0.22, -0.17],
+      ],
+      0.12,
+      0.03,
+      trim,
+      torso,
+      0,
+      0,
+      0.32,
+    );
+    [0.25, 0.22, 0.18].forEach((w, n) =>
+      plate(
+        [
+          [w, 0.045],
+          [w - 0.03, -0.045],
+        ],
+        0.42 - 0.05 * n,
+        0.02,
+        n % 2 ? shell : trim,
+        torso,
+        0,
+        -0.31 - 0.1 * n,
+        0,
+      ),
+    );
+    const badge = add(new T.CylinderGeometry(0.21, 0.21, 0.09, 6), screen, torso, 0, 0.07, 0.36);
     badge.rotation.x = PI / 2;
-    const core = add(new T.TorusGeometry(0.255, 0.02, 10, 64), glow, torso, 0, 0.02, 0.415);
-    logo(0.36, torso, 0.425).position.y = 0.02;
-    // Arms hang from the shoulders; the right one waves.
+    const core = add(new T.TorusGeometry(0.215, 0.015, 8, 6), glow, torso, 0, 0.07, 0.405);
+    core.rotation.z = PI / 2;
+    logo(0.31, torso, 0.415).position.y = 0.07;
+    // Armoured arms; the right one is raised now and then as a greeting.
     const arms = [-1, 1].map((side) => {
       const arm = group(torso);
-      arm.position.set(0.6 * side, 0.22, 0);
-      pearl(0.145, arm, 0, 0, 0, trim);
-      add(new T.CapsuleGeometry(0.09, 0.32, 6, 18), shell, arm, 0, -0.29, 0);
-      const hand = group(arm);
-      hand.position.y = -0.55;
-      const cuff = add(new T.TorusGeometry(0.095, 0.022, 8, 32), glow, hand, 0, 0.05, 0);
-      cuff.rotation.x = PI / 2;
-      pearl(0.135, hand, 0, -0.06, 0, shell);
-      return { arm, side };
+      arm.position.set(0.69 * side, 0.2, 0);
+      plate(
+        [
+          [0.1, 0.17],
+          [0.19, 0.04],
+          [0.16, -0.14],
+        ],
+        0.42,
+        0.05,
+        shell,
+        arm,
+        0.02 * side,
+        0.03,
+        0,
+      );
+      rod(new T.Vector3(0, -0.08, 0), new T.Vector3(0, -0.34, 0), 0.06, trim, arm);
+      const fore = group(arm);
+      fore.position.y = -0.34;
+      pearl(0.085, fore, 0, 0, 0, trim);
+      plate(
+        [
+          [0.075, 0],
+          [0.115, -0.1],
+          [0.075, -0.36],
+        ],
+        0.22,
+        0.03,
+        shell,
+        fore,
+      );
+      soft(0.03, 0.2, 0.02, 0.009, glow, fore, 0, -0.17, 0.11);
+      soft(0.15, 0.1, 0.13, 0.03, trim, fore, 0, -0.41, 0);
+      for (const f of [-0.05, 0, 0.05]) soft(0.036, 0.13, 0.05, 0.014, shell, fore, f, -0.5, 0.02);
+      return { arm, fore, side };
     });
     // It hovers over rings of light instead of standing on legs.
     const thrust = [0, 1, 2].map((n) => {
@@ -695,20 +861,21 @@ function exhibit(canvas, page) {
         0.07 * sin(t * 0.63),
       );
       main.head.position.y = 0.52 + 0.022 * sin(t * 1.9);
-      main.eyes.forEach((e) => (e.scale.y = lids(t)));
+      main.eyes.forEach((e) => e.look(lids(t)));
       const pulse = 1 + 0.12 * sin(t * 3.1) + 0.5 * bounce;
-      main.tip.scale.setScalar(0.075 * pulse);
+      main.tip.scale.setScalar(TIP * pulse);
       core.scale.setScalar(1 + 0.03 * sin(t * 3.1) + 0.08 * bounce);
-      // A wave of three seconds, every nine.
+      // A raised hand for three seconds, every nine.
       const w = t % 9,
-        up = w > 1 && w < 4.4 ? ease(min(1, (w - 1) / 0.5)) * ease(min(1, (4.4 - w) / 0.5)) : 0;
-      arms.forEach(({ arm, side }) => {
-        const rest = side * (0.2 + 0.05 * sin(t * 1.4 + side));
+        up = w > 1 && w < 4.4 ? ease(min(1, (w - 1) / 0.6)) * ease(min(1, (4.4 - w) / 0.6)) : 0;
+      arms.forEach(({ arm, fore, side }) => {
+        const lift = side > 0 ? up : 0;
         arm.rotation.set(
-          0.1 * sin(t * 1.1 + side),
+          0.06 * sin(t * 1.1 + side) - 0.25 * lift,
           0,
-          side > 0 ? rest + up * (2.35 + 0.33 * sin(t * 9)) : rest,
+          side * (0.14 + 0.03 * sin(t * 1.4 + side)) + 0.6 * lift,
         );
+        fore.rotation.set(-0.3 - 0.2 * lift, 0, side * -0.08 + lift * (2.1 + 0.07 * sin(t * 4)));
       });
       thrust.forEach((m, n) => {
         const u = (t * 0.55 + n / 3) % 1;
@@ -724,7 +891,7 @@ function exhibit(canvas, page) {
           0.45 * cos(t * 0.6 + n * 2),
         );
         head.rotation.set(0.12 * sin(t + n), -0.5 * side + turn, 0.12 * sin(t * 1.7 + n));
-        eyes.forEach((e) => (e.scale.y = lids(t + 1.7 + n)));
+        eyes.forEach((e) => e.look(lids(t + 1.7 + n)));
         const trip = (t * 0.38 + n * 0.5) % 1,
           out = ease(trip < 0.5 ? trip * 2 : 2 - trip * 2);
         packet.position.set(
