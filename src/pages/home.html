@@ -796,8 +796,20 @@
       </ul>
     </details>
     <details>
-      <summary><small>Phase 7</small>R&amp;D: Model Split &amp; VRAM Pooling — Research</summary>
+      <summary><small>Phase 7</small>R&amp;D: Post-Quantum Security, Model Split &amp; VRAM Pooling — Research</summary>
       <ul>
+        <li>
+          ☐ Post-quantum signatures: KRX is secured today by Schnorr signatures on secp256k1, which a
+          large enough quantum computer could break. We are studying a move to ML-DSA (FIPS 204), the
+          lattice-based standard published by NIST, with a new address type and a gradual migration.
+          The challenge is size: an ML-DSA-44 key and signature take about 3.7 KB, against 96 bytes
+          today, on a chain running at 10 blocks per second
+        </li>
+        <li>
+          ☐ Post-quantum private inference: a prompt sealed today should stay sealed decades from now.
+          We are studying a hybrid key exchange that combines the current elliptic-curve scheme with
+          ML-KEM (FIPS 203), so that both would have to be broken to read a prompt or its answer
+        </li>
         <li>
           ☐ Model split: a large model cut into slices served by several miners, each holding one slice
           in VRAM, so the network serves models no single card can hold. It already works on testnet,

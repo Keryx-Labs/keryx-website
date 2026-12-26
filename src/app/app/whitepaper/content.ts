@@ -710,7 +710,9 @@ These protections, combined with a configurable inbound peer limit (\`--maxinpee
 
 Bridges ship last, once the inference layer is feature-complete: a cross-chain oracle is only useful when there is a rich, scalable inference network behind it to call.
 
-### Phase 7 — R&D: Model Split & VRAM Pooling *(Research)*
+### Phase 7 — R&D: Post-Quantum Security, Model Split & VRAM Pooling *(Research)*
+- [ ] Post-quantum signatures: KRX is secured today by Schnorr signatures on secp256k1, which a large enough quantum computer could break. We are studying a move to ML-DSA (FIPS 204), the lattice-based standard published by NIST, with a new address type and a gradual migration. The challenge is size: an ML-DSA-44 key and signature take about 3.7 KB, against 96 bytes today, on a chain running at 10 blocks per second
+- [ ] Post-quantum private inference: a prompt sealed today should stay sealed decades from now. We are studying a hybrid key exchange that combines the current elliptic-curve scheme with ML-KEM (FIPS 203), so that both would have to be broken to read a prompt or its answer
 - [ ] Model split: a large model cut into slices served by several miners, each holding one slice in VRAM, so the network serves models no single card can hold. It already works on testnet, where DeepSeek-V4-Flash answered across six machines, but it is still slow: the work now is on latency
 - [ ] VRAM pooling: the cards of one rig combined to hold a single model larger than any of them, for mining and for serving. It already works for serving on testnet, where Qwen3-32B answered on a rig of six 8 GB cards, but it is still slow: the work now is on latency
 
