@@ -149,25 +149,26 @@
     <h2>An agent that needs permission is not autonomous</h2>
     <p class="lede">
       Its wallet is on-chain, but its brain is a corporate API. The day the provider changes its mind,
-      the agent stops thinking.
+      the agent stops thinking. On Keryx, the network is the brain: independent miners run open models,
+      and no single company can switch them off.
     </p>
     <div class="versus">
-      <div class="versusHead"><span></span><span>A hosted AI API</span><span>Keryx</span></div>
+      <div class="versusHead"><span></span><span>Keryx</span><span>A corporate AI API</span></div>
       <div>
-        <b>Access</b><span>An account, a card and a key a company can revoke</span
-        ><span>A payment. No one to ask</span>
+        <b>Access</b><span>A payment. No one to ask</span
+        ><span>An account, a card and a key a company can revoke</span>
       </div>
       <div>
-        <b>Prompts</b><span>Can be read and logged by the provider</span
-        ><span>Sealed: only the miners serving the model can open them</span>
+        <b>Prompts</b><span>Sealed: only the miners serving the model can open them</span
+        ><span>Can be read and logged by the provider</span>
       </div>
       <div>
-        <b>Answers</b><span>No way to know which model wrote them</span
-        ><span>Tied to the computation, audited against the model’s weights</span>
+        <b>Answers</b><span>Tied to the computation, audited against the model’s weights</span
+        ><span>No way to know which model wrote them</span>
       </div>
       <div>
-        <b>Outages</b><span>One provider down, every agent down</span
-        ><span>Many miners per model, each with a bond at stake</span>
+        <b>Outages</b><span>Many miners per model, each with a bond at stake</span
+        ><span>One provider down, every agent down</span>
       </div>
     </div>
   </section>
@@ -359,7 +360,9 @@
       <div>
         <h3>USDC, per request</h3>
         <p>For agents that come and go. The gateway pays the network in KRX for them.</p>
-        <span class="tag">Hosted endpoint not open yet</span>
+        <span class="tag">Open now</span> &nbsp;<a class="textlink" href="./gateway/"
+          >Connect an agent</a
+        >
       </div>
       <div>
         <h3>KRX, from a deposit</h3>
@@ -367,7 +370,9 @@
           For agents that run all day. Only you can withdraw it; the service can only spend it on
           requests.
         </p>
-        <span class="tag">Hosted endpoint not open yet</span>
+        <span class="tag">Open now</span> &nbsp;<a class="textlink" href="./gateway/"
+          >Connect an agent</a
+        >
       </div>
       <div>
         <h3>Your own gateway</h3>

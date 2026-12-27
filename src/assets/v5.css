@@ -860,7 +860,7 @@ html:not(.still) .stats #chart svg {
 }
 .versus > div {
   display: grid;
-  grid-template-columns: 0.6fr 1.5fr 1.7fr;
+  grid-template-columns: 0.6fr 1.7fr 1.5fr;
   gap: 26px;
   padding: 19px 28px;
   border-top: var(--line);
@@ -880,7 +880,7 @@ html:not(.still) .stats #chart svg {
 .versus span {
   color: var(--mx-dim);
 }
-.versus span:last-child {
+.versus span:nth-child(2) {
   color: var(--mx-bright);
 }
 .payFlow {
@@ -1016,6 +1016,12 @@ html:not(.still) .stats #chart svg {
     grid-template-columns: 100%;
     gap: 6px;
     padding: 18px 20px;
+  }
+  .versus span:nth-child(2)::before {
+    content: 'Keryx: ';
+  }
+  .versus span:nth-child(3)::before {
+    content: 'Corporate API: ';
   }
 }
 @media (max-width: 760px) {
