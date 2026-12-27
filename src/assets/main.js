@@ -75,12 +75,14 @@ function activate() {
 }
 window.addEventListener('hashchange', activate);
 activate();
-function markStep() {
-  const index = $$('.steps details').findIndex((e) => e.open);
+// Highlights the step opened last, or the first one still open.
+function markStep(last) {
+  const steps = $$('.steps details');
+  const index = steps[last]?.open ? last : steps.findIndex((e) => e.open);
   $$('.flow>div').forEach((el, i) => el.classList.toggle('chosen', index === i));
 }
-$$('.steps details').forEach((el) => (el.ontoggle = markStep));
-markStep();
+$$('.steps details').forEach((el, i) => (el.ontoggle = () => markStep(i)));
+markStep(0);
 if ($('#print')) $('#print').onclick = () => window.print();
 function updateMetrics(info, saved) {
   const values = {

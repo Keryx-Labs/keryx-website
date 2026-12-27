@@ -534,28 +534,28 @@
     <h2>From a prompt to an audited answer</h2>
     <div class="pair process">
       <div class="steps">
-        <details name="process" open>
+        <details open>
           <summary><small>01</small>Request</summary>
           <p>
             Your agent picks a model and seals its prompt. Only the miners serving that model can read
             it.
           </p>
         </details>
-        <details name="process">
+        <details>
           <summary><small>02</small>Inference</summary>
           <p>
             A miner runs the model on a GPU and encrypts the answer for you. The miner also commits to a
             record of the computation.
           </p>
         </details>
-        <details name="process">
+        <details>
           <summary><small>03</small>Audit</summary>
           <p>
             A later block selects random points in the computation. Each node checks the disclosed values
             against the model weights.
           </p>
         </details>
-        <details name="process">
+        <details>
           <summary><small>04</small>Settlement</summary>
           <p>
             The sealed answer stays on-chain. One of the miners that passed the audit receives the reward

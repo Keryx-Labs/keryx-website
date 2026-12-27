@@ -41,6 +41,7 @@
     chip.prepend(layer);
     layer.onclick = () => {
       steps[i].open = true;
+      markStep(i);
     };
   });
   rack.addEventListener('pointermove', (e) => {
