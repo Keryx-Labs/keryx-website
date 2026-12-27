@@ -277,7 +277,7 @@
       requestColumns(d) +
       '<div class="duo"><div>' +
       table(
-        ['Model', 'Requests', 'Answered', hint('Median time', delayHelp), 'Rewards'],
+        ['Model', 'Requests', 'Answered', hint('Median time', delayHelp), 'Rewards (KRX)'],
         d.models.map((m) => [
           '<b>' +
             modelName(m.model) +
@@ -287,7 +287,14 @@
           fmt(m.requests),
           pct(m.answered, m.requests),
           duration(m.median_delay_ms),
-          krx(m.rewards_sompi) + ' KRX',
+          '<span title="' +
+            krx(m.rewards_sompi) +
+            ' KRX">' +
+            (m.rewards_sompi / 1e8).toLocaleString('en-US', {
+              minimumFractionDigits: 2,
+              maximumFractionDigits: 2,
+            }) +
+            '</span>',
         ]),
       ) +
       '</div><div>' +
