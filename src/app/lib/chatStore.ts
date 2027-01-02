@@ -23,6 +23,10 @@ export interface ChatMessage {
   /** Cohort seed of the request (hex); its root key re-derives from it. */
   seedHex: string;
   recipients: number;
+  /** Ignition: the key is sent once the miners are drawn. */
+  keyless?: boolean;
+  /** Last draw round the key was sent for. */
+  keyRound?: number;
   /** Earlier exchanges sent along as context. */
   contextUsed: number;
   /** Bytes of Keryx facts sent along, when the question was about Keryx. */

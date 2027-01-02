@@ -83,9 +83,35 @@
     '96 GB · GLM-5.3 Flash',
     '141 GB · DeepSeek-V4.1 Flash 1214',
   ];
+  // Models published on chain, oldest first.
+  let publishedModels = [];
+  const loadPublished = () => {
+    if (IGNITION_DAA === null) return;
+    api('reward-grids')
+      .then((d) => (publishedModels = d.active ? d.models : []))
+      .catch(() => {});
+  };
+  // Minimum memory in a model publication, in MB.
+  const publishedVram = (payload) => {
+    const at = 2 * 1280,
+      bytes = payload.slice(at, at + 8).match(/../g) || [];
+    return bytes.reduce((sum, b, i) => sum + parseInt(b, 16) * 256 ** i, 0);
+  };
+  // Card and model of each tier at a height.
+  const lineupAt = (daa) => {
+    if (daa < FIRST_CONTACT_DAA) return tiersH18;
+    const lineup = tiersFirstContact.slice();
+    for (const m of publishedModels)
+      if (m.from_daa <= daa)
+        lineup[m.tier] =
+          fmt(Math.round(publishedVram(m.payload) / 1000)) +
+          ' GB · ' +
+          modelName(m.name.toLowerCase() in modelNames ? m.name.toLowerCase() : m.name);
+    return lineup;
+  };
   // Every tier of the lineup live at the end of the period, at 0 when it mined nothing.
   const tierRows = (d) => {
-    const lineup = d.to_daa >= FIRST_CONTACT_DAA ? tiersFirstContact : tiersH18,
+    const lineup = lineupAt(d.to_daa),
       mined = new Map(d.tiers.map((t) => [t.tier, t]));
     return [...new Set([...lineup.keys(), ...mined.keys()])]
       .sort((a, b) => a - b)
@@ -420,7 +446,7 @@
     strikes: (d) => {
       const pending = d.suspension_pending || 0,
         struck = d.struck_one_miss + d.struck_two_plus,
-        lineup = d.virtual_daa_score >= FIRST_CONTACT_DAA ? tiersFirstContact : tiersH18;
+        lineup = lineupAt(d.virtual_daa_score);
       const cells = [
         [
           'Active miners',
@@ -707,6 +733,8 @@
     $('#' + k).open = true;
     unfold(k);
   });
+  loadPublished();
+  setInterval(loadPublished, 60000);
   refresh();
   setInterval(refresh, 30000);
   window.addEventListener('online', refresh);

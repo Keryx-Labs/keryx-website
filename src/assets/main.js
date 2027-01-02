@@ -5,6 +5,8 @@ const page = document.body.dataset.page,
   app = new URL(window.KERYX_ORIGIN).origin;
 // Height at which First Contact activates: new lineup, dollar prices.
 const FIRST_CONTACT_DAA = 189350000;
+// Height at which Ignition activates: models published on chain. Null while it is not scheduled.
+const IGNITION_DAA = null;
 const fmt = (n, d = 0) => Number(n).toLocaleString('en-US', { maximumFractionDigits: d });
 const api = async (path, wait = 8500) => {
   const result = await fetch(app + '/api/v1/' + path, {

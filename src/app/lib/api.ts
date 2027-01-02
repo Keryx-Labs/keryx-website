@@ -1,3 +1,5 @@
+import type { PublishedGrids } from "@/lib/lineup";
+
 const API = process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:8080";
 
 export interface NetworkInfo {
@@ -158,6 +160,8 @@ export interface ServiceProvider {
   model: string;
   identity: string;
   escrow_pubkey: string;
+  /** Blocks of the window announcing this key. */
+  blocks?: number;
 }
 
 /** `cohort`: the responders a private request must cover; `window`: recently active ones. */
@@ -166,6 +170,16 @@ export interface AiProviders {
   window_daa: number;
   cohort: ServiceProvider[];
   window: ServiceProvider[];
+}
+
+/** Miners a keyless request awaits its key for (Ignition); `awaited_round` is 0 when it awaits none. */
+export interface RequestKeyState {
+  pending: boolean;
+  awaited_round: number;
+  awaited_escrows: string[];
+  deadline_daa: number;
+  released_round: number;
+  virtual_daa_score: number;
 }
 
 /** One sealed answer to a private request; `body` is the hex response envelope. */
@@ -543,7 +557,9 @@ export const api = {
   peersConnected: () => get<ConnectedPeers>("/api/v1/peers/connected"),
   capabilities: () => get<ModelCapability[]>("/api/v1/capabilities"),
   tierReserve: () => get<TierReserve>("/api/v1/tier-reserve"),
+  requestKey: (txId: string) => get<RequestKeyState>(`/api/v1/ai/request-key/${txId}`),
   krxRate: () => get<KrxRate>("/api/v1/krx-rate"),
+  rewardGrids: () => get<PublishedGrids>("/api/v1/reward-grids"),
   market: () => get<MarketData>("/api/v1/market"),
   chainConcentration: () => get<ChainConcentration>("/api/v1/chain-concentration"),
 };

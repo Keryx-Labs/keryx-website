@@ -7,12 +7,12 @@ import {
 } from "@/lib/wallet";
 import { broadcastSpend, conflictingOutpoint, isCohortChange, spendableUtxos } from "@/lib/broadcast";
 import {
-  bytesToHex, cohortSeed, compressBytes, compressPrompt, deriveRequestSecret, hexToBytes, maxPrivatePromptLen, maxRequestPayloadLen, openResponseBytes,
-  openResponseText, requestPartPayloadHex, sealRecipients, sealRequest, sealRequestInParts, SUBNETWORK_ID_AI_REQUEST_PART,
+  bytesToHex, cohortSeed, compressBytes, compressPrompt, deriveRequestSecret, hexToBytes, maxKeylessPromptLen, maxPrivatePromptLen, maxRequestPayloadLen, namedMiners, openResponseBytes,
+  openResponseText, releaseKeyPayloadHex, requestPartPayloadHex, sealRecipients, sealRequest, sealRequestInParts, sealRequestKeyless, SUBNETWORK_ID_AI_REQUEST_PART,
   type SealRequestArgs,
 } from "@/lib/privateInference";
 import { decodeDecisionAnswer, DecisionKind, encodeDecisionRequest, formatDecision, MAX_DECISION_OPTIONS, parseOptions } from "@/lib/decision";
-import { ALL_MODELS, announcedTokens, isH19Active, KRX_RATE_INITIAL, lineupAt, requestPriceH19, TierModel } from "@/lib/lineup";
+import { announcedTokens, isH19Active, isIgnitionActive, KRX_RATE_INITIAL, lineupAt, modelLabel, requestPriceH19, setPublishedGrids, TierModel, IGNITION_ACTIVATION_DAA } from "@/lib/lineup";
 import { decisionTokenEstimate, tokenEstimate } from "@/lib/tokenEstimate";
 import {
   byteLength, ChatMessage, composePrompt, Conversation, loadConversations, saveConversations,
@@ -72,13 +72,22 @@ const FACTS_BUDGET_BYTES = 9_000;
 const WEB_BUDGET_BYTES = 2_600;
 const WEB_MIN_BYTES = 700;
 const POLL_MS = 2_000;
+// Ignition: miners drawn per round, how often a pending request is checked for a draw, the age a
+// draw must reach before its key is sent, and the wait before a key no block took is sent again.
+const DRAWN_MINERS = 3;
+const KEY_POLL_MS = 1_000;
+const KEY_WINDOW_DAA = 600;
+const KEY_DEPTH_DAA = 20;
+const KEY_RESEND_MS = 5_000;
 // A cohort seen this recently still counts when a fresh read comes back empty for a moment.
 const COHORT_MEMORY_MS = 5 * 60 * 1000;
 const PENDING_TIMEOUT_MS = 15 * 60 * 1000;
 // After the first answer opens, how long the other miners get before the majority is picked.
 const MAJORITY_WAIT_MS = 5_000;
 
-const modelLabel = (name: string) => ALL_MODELS.find((m) => m.name === name)?.model ?? name;
+/** Installs the models and prices published on chain, where Ignition is scheduled. */
+const loadPublishedGrids = (): Promise<void> =>
+  IGNITION_ACTIVATION_DAA === null ? Promise.resolve() : api.rewardGrids().then(setPublishedGrids).catch(() => {});
 
 const MODEL_KEY = "keryx.chat.model";
 
@@ -267,12 +276,14 @@ function Chat() {
   const model = models[Math.min(tier, models.length - 1)];
 
   const conversationsRef = useRef<Conversation[]>([]);
+  const keySentAt = useRef<Map<string, number>>(new Map());
   const firstAnswerAt = useRef<Map<string, number>>(new Map());
   conversationsRef.current = conversations;
   const threadEnd = useRef<HTMLDivElement>(null);
 
   const active = useMemo(() => conversations.find((c) => c.id === activeId) ?? null, [conversations, activeId]);
   const hasPending = conversations.some((c) => c.messages.some((m) => m.status === "pending"));
+  const awaitsKey = conversations.some((c) => c.messages.some((m) => m.status === "pending" && m.keyless));
 
   // ── Local history ──────────────────────────────────────────────────────────
 
@@ -317,7 +328,8 @@ function Chat() {
 
   useEffect(() => {
     const load = () => {
-      api.info().then((info) => setDaa(info.last_daa_score)).catch(() => {});
+      // The published models first: the height selects among them.
+      loadPublishedGrids().then(() => api.info()).then((info) => setDaa(info.last_daa_score)).catch(() => {});
       api.krxRate().then((r) => setKrxRate(r.active ? r.rate : null)).catch(() => {});
       api.aiProviders().then((p) => {
         setProviders(p);
@@ -415,6 +427,36 @@ function Chat() {
     return () => clearInterval(id);
   }, [walletKey, hasPending, patchMessage]);
 
+  // Ignition: gives the key of each pending request to the miners drawn for it.
+  useEffect(() => {
+    if (!walletKey || !awaitsKey) return;
+    const privateKeyHex = walletKey.privateKeyHex;
+    let busy = false;
+    const tick = async () => {
+      if (busy) return;
+      busy = true;
+      const pending = conversationsRef.current.flatMap((c) => c.messages).filter((m) => m.status === "pending" && m.keyless);
+      for (const message of pending) {
+        try {
+          const key = await api.requestKey(message.id);
+          // A draw this recent can still change with the chain.
+          if (key.awaited_round === 0 || key.virtual_daa_score < key.deadline_daa - KEY_WINDOW_DAA + KEY_DEPTH_DAA) continue;
+          const draw = `${message.id}:${key.awaited_round}:${[...key.awaited_escrows].sort().join()}`;
+          if (Date.now() - (keySentAt.current.get(draw) ?? 0) < KEY_RESEND_MS) continue;
+          const secret = deriveRequestSecret(privateKeyHex, hexToBytes(message.seedHex));
+          const payload = releaseKeyPayloadHex(secret, message.id, key.awaited_round, key.awaited_escrows);
+          await api.broadcast(buildRequestPartTx(payload, SUBNETWORK_ID_AI_REQUEST_PART));
+          keySentAt.current.set(draw, Date.now());
+          if (message.keyRound !== key.awaited_round) patchMessage(message.id, { keyRound: key.awaited_round });
+        } catch { /* asked again at the next tick */ }
+      }
+      busy = false;
+    };
+    tick();
+    const id = setInterval(tick, KEY_POLL_MS);
+    return () => clearInterval(id);
+  }, [walletKey, awaitsKey, patchMessage]);
+
   const messageCount = active?.messages.length ?? 0;
   const lastStatus = active?.messages[messageCount - 1]?.status;
   useEffect(() => {
@@ -454,7 +496,7 @@ function Chat() {
     const text = request ? null : textQuote(override);
     const size = request ? encodeDecisionRequest(request).length : text!.bytes;
     const estimate = request ? decisionTokenEstimate(request, tier) : text!.tokens;
-    const { reward, fee } = requestPriceH19(model, size, announcedTokens(model, estimate, answer), answer, krxRate ?? KRX_RATE_INITIAL);
+    const { reward, fee } = requestPriceH19(model, size, announcedTokens(model, estimate, answer), answer, krxRate ?? KRX_RATE_INITIAL, isIgnitionActive(daa));
     return reward + fee;
   };
   const costRef = useRef(costFor);
@@ -489,11 +531,18 @@ function Chat() {
     setError(null);
     try {
       const [info, firstLive] = await Promise.all([api.info(), api.aiProviders()]);
+      if (isIgnitionActive(info.last_daa_score)) setPublishedGrids(await api.rewardGrids());
+      const serving = lineupAt(info.last_daa_score)[tier];
+      if (serving?.id !== model.id || serving.usdPerKtok !== model.usdPerKtok) {
+        setDaa(info.last_daa_score);
+        throw new Error("The model of this tier has just changed. Check your choice and send again. Nothing has been sent.");
+      }
       const sendH19 = isH19Active(info.last_daa_score);
+      const keyless = isIgnitionActive(info.last_daa_score);
       const network = sendH19 ? await api.krxRate() : null;
       if (network && !network.active) throw new Error("The network has no KRX rate yet. Try again in a moment. Nothing has been sent.");
       const priceAtRate = (promptBytes: number, promptTokens: number, answerTokens: number) =>
-        requestPriceH19(model, promptBytes, promptTokens, answerTokens, network!.rate);
+        requestPriceH19(model, promptBytes, promptTokens, answerTokens, network!.rate, keyless);
       // From H19 the price follows the prompt tokens: the inputs are chosen for those of a
       // decision, or the largest text prompt, and the price is set once the prompt is built.
       const decisionRequest = decisionInfo
@@ -523,7 +572,7 @@ function Chat() {
             `(${sompiToKrx(total)} KRX spendable right now; mined coins mature after 1,000 DAA). Nothing has been sent.`
         );
       };
-      const shownFee = sendH19 ? Math.ceil(shownCost / 10) : fundsFor.fee;
+      const shownFee = sendH19 && !keyless ? Math.ceil(shownCost / 10) : fundsFor.fee;
       const shown = { reward: shownCost - shownFee, fee: shownFee };
       const readUtxos = async () => {
         try {
@@ -560,7 +609,10 @@ function Chat() {
           throw new Error(`No miner is serving ${model.model} right now. Nothing has been sent.`);
         }
         const recipients = sealRecipients(seed, cohort, windowKeys);
-        return { seed, recipients, room: maxPrivatePromptLen(recipients.length, maxRequestPayloadLen(inputs.length, sendH19), sendH19) };
+        const payloadRoom = maxRequestPayloadLen(inputs.length, sendH19);
+        const room = keyless ? maxKeylessPromptLen(payloadRoom) : maxPrivatePromptLen(recipients.length, payloadRoom, sendH19);
+        const named = keyless ? namedMiners(seed, providers.cohort.filter((p) => p.tier === tier)) : null;
+        return { seed, recipients, room, named };
       };
       let sealTo = target(live);
       const { room } = sealTo;
@@ -663,6 +715,7 @@ function Chat() {
 
       let txId: string;
       let parts: Uint8Array[] = [];
+      let named = false;
       for (let attempt = 1; ; attempt++) {
         const sealArgs: SealRequestArgs = {
           modelIdHex: model.id,
@@ -675,10 +728,13 @@ function Chat() {
           schedule: info.last_daa_score >= KEY_SCHEDULE_2_DAA ? 2 : 1,
           promptTokens: sendH19 ? promptTokens : undefined,
         };
-        const sealed = sendH19 && encodedBytes > sealTo.room
-          ? sealRequestInParts({ ...sealArgs, promptTokens })
-          : { payloadHex: sealRequest(sealArgs), parts: [] };
+        const sealed = keyless
+          ? sealRequestKeyless({ ...sealArgs, promptTokens, seed: sealTo.seed, maxInline: sealTo.room, namedHex: sealTo.named!.escrowsHex })
+          : sendH19 && encodedBytes > sealTo.room
+            ? { ...sealRequestInParts({ ...sealArgs, promptTokens }), named: false }
+            : { payloadHex: sealRequest(sealArgs), parts: [], named: false };
         parts = sealed.parts;
+        named = sealed.named;
         const built = buildInferenceTx(
           utxos, walletKey.address, requestFee, walletKey.privateKeyHex, info.last_daa_score,
           sealed.payloadHex, SUBNETWORK_ID_AI_REQUEST, { pubkeyHex: "", amountSompi: requestReward, vault: true, freeVault: sendH19 }, inputs
@@ -704,7 +760,8 @@ function Chat() {
       }
       const message: ChatMessage = {
         id: txId, question, model: model.name, maxTokens: sentTokens, costSompi: requestCost, sentAt: Date.now(),
-        seedHex: bytesToHex(sealTo.seed), recipients: sealTo.recipients.length, contextUsed: used, status: "pending",
+        seedHex: bytesToHex(sealTo.seed), recipients: named ? sealTo.named!.identities.length : keyless ? Math.min(DRAWN_MINERS, minersOf(live, tier) || 1) : sealTo.recipients.length,
+        keyless: keyless || undefined, keyRound: named ? 1 : undefined, contextUsed: used, status: "pending",
         factsBytes: byteLength(factsBlock) || undefined,
         sources,
         decision: decisionInfo,
@@ -958,7 +1015,9 @@ function Chat() {
                 )}
                 {m.status === "pending" && (
                   <div className="text-xs animate-pulse" style={{ color: "var(--mx-mid)" }}>
-                    Sealed to {m.recipients} miner{m.recipients > 1 ? "s" : ""} of {modelLabel(m.model)}
+                    {m.keyless && !m.keyRound
+                      ? `Sealed · keep this page open: the key goes to the miners of ${modelLabel(m.model)} once they are drawn`
+                      : `${m.keyless ? "Key sent" : "Sealed"} to ${m.recipients} miner${m.recipients > 1 ? "s" : ""} of ${modelLabel(m.model)}`}
                     {m.sources ? ` · ${m.sources.length} web source${m.sources.length > 1 ? "s" : ""} attached` : ""} · waiting for the answer…{" "}
                     {nowMs > m.sentAt ? elapsed(nowMs - m.sentAt) : ""}
                   </div>

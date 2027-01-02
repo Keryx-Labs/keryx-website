@@ -13,6 +13,7 @@ import { hkdf } from "@noble/hashes/hkdf.js";
 import { blake2b } from "@noble/hashes/blake2.js";
 import { randomBytes } from "@noble/hashes/utils.js";
 import { chacha20poly1305 } from "@noble/ciphers/chacha.js";
+import { firstRelease, firstReleaseLen, keyCommitment, keyReleasePayload, proveOwner } from "@/lib/keyRelease";
 
 // ── Wire constants (must match keryx-node) ────────────────────────────────────
 
@@ -22,11 +23,19 @@ const PRIVATE_VERSION = 1;
 const PRIVATE_VERSION_SIZED = 2;
 /** Sized request envelope whose ciphertext is sent in parts (H19). */
 const PRIVATE_VERSION_SPLIT = 3;
+/** Sized request envelope that names no responder: its key is released to the drawn ones (Ignition). */
+const PRIVATE_VERSION_KEYLESS = 4;
+/** Keyless request envelope whose ciphertext is sent in parts. */
+const PRIVATE_VERSION_KEYLESS_SPLIT = 5;
+/** Keyless request envelope that gives its key to the first miners itself. */
+const PRIVATE_VERSION_NAMED = 6;
 const NONCE_LEN = 12;
 const TAG_LEN = 16;
 const ROOT_KEY_LEN = 32;
 const RECIPIENT_ENTRY_LEN = 32 + ROOT_KEY_LEN + TAG_LEN;
 const REQUEST_ENVELOPE_HEADER_LEN = PRIVATE_MAGIC.length + 1 + 33 + NONCE_LEN + 1;
+/** Keyless header: magic, version, ephemeral key, nonce, response key, key commitment, owner proof. */
+const KEYLESS_ENVELOPE_HEADER_LEN = PRIVATE_MAGIC.length + 1 + 33 + NONCE_LEN + 33 + 33 + 64;
 const RESPONSE_ENVELOPE_HEADER_LEN = PRIVATE_MAGIC.length + 1 + NONCE_LEN;
 
 export const AI_REQUEST_HEADER_LEN = 52;
@@ -57,6 +66,8 @@ const KDF_SALT_V1 = utf8("KeryxPrivateInferenceV1");
 const KDF_SALT_V2 = utf8("KeryxPrivateInferenceV2");
 const INFO_ROOT = utf8("root");
 const INFO_EPHEMERAL = utf8("ephemeral");
+const INFO_RESPONSE_EPHEMERAL = utf8("response-ephemeral");
+const INFO_KEY_POINT = utf8("key-point");
 const INFO_KEK = utf8("kek");
 const INFO_PROMPT = utf8("prompt");
 const INFO_RESPONSE = utf8("response");
@@ -138,6 +149,35 @@ export function maxPrivatePromptLen(nRecipients: number, payloadLen = MAX_AI_REQ
       AI_REQUEST_HEADER_LEN -
       (REQUEST_ENVELOPE_HEADER_LEN + nRecipients * RECIPIENT_ENTRY_LEN + TAG_LEN)
   );
+}
+
+/** Largest prompt a keyless request carries itself in a payload of `payloadLen` bytes. */
+export function maxKeylessPromptLen(payloadLen: number): number {
+  const room = Math.min(payloadLen, MAX_AI_REQUEST_PAYLOAD_LEN_H19);
+  return Math.max(0, room - AI_REQUEST_HEADER_LEN - KEYLESS_ENVELOPE_HEADER_LEN - 4 - TAG_LEN);
+}
+
+/** Whether the prompt field of a request is a keyless envelope. */
+export function isKeylessEnvelope(prompt: Uint8Array): boolean {
+  return (
+    prompt.length >= KEYLESS_ENVELOPE_HEADER_LEN &&
+    compareBytes(prompt.subarray(0, 4), PRIVATE_MAGIC) === 0 &&
+    (prompt[4] === PRIVATE_VERSION_KEYLESS || prompt[4] === PRIVATE_VERSION_KEYLESS_SPLIT || prompt[4] === PRIVATE_VERSION_NAMED)
+  );
+}
+
+/** Header length of a keyless envelope, with the release it carries when it names its miners. */
+function keylessHeaderLen(prompt: Uint8Array): number {
+  return KEYLESS_ENVELOPE_HEADER_LEN + (prompt[4] === PRIVATE_VERSION_NAMED ? firstReleaseLen(prompt[KEYLESS_ENVELOPE_HEADER_LEN]) : 0);
+}
+
+/** Escrow keys a keyless envelope gives its key to itself (hex); none when they wait for the draw. */
+export function namedEscrows(prompt: Uint8Array): string[] {
+  if (!isKeylessEnvelope(prompt) || prompt[4] !== PRIVATE_VERSION_NAMED || prompt.length < keylessHeaderLen(prompt)) return [];
+  return Array.from({ length: prompt[KEYLESS_ENVELOPE_HEADER_LEN] }, (_, i) => {
+    const at = KEYLESS_ENVELOPE_HEADER_LEN + 1 + i * (32 + 33);
+    return bytesToHex(prompt.subarray(at, at + 32));
+  });
 }
 
 // Node relay limits for an AiRequest (mining/src/mempool/check_transaction_standard.rs): transient
@@ -251,14 +291,55 @@ export function sealRecipients(seed: Uint8Array, cohortHex: string[], windowHex:
   return [...target, ...extra].sort(compareBytes).map(bytesToHex);
 }
 
+/** Miners a request names. */
+const NAMED_MINERS = 3;
+/** Escrow keys a request names, at most. */
+const MAX_NAMED_ESCROWS = 128;
+const NAMED_MINERS_DOMAIN = utf8("KeryxNamedMinersV1");
+
+/**
+ * The miners a request seeded with `seed` gives its key to (keryx-node `named_miners`): each
+ * identity ranks by the lowest of one hash per block it produced. Empty when the blocks are unknown.
+ */
+export function namedMiners(
+  seed: Uint8Array, providers: { identity: string; escrow_pubkey: string; blocks?: number }[]
+): { identities: string[]; escrowsHex: string[] } {
+  const blocks = new Map<string, number>();
+  for (const p of providers) if (p.blocks) blocks.set(p.identity, (blocks.get(p.identity) ?? 0) + p.blocks);
+  const ticket = new Uint8Array(8);
+  const identities = [...blocks]
+    .map(([identity, n]) => {
+      const prefix = blake2b.create({ dkLen: 32 }).update(NAMED_MINERS_DOMAIN).update(seed).update(hexToBytes(identity));
+      let rank: Uint8Array | null = null;
+      for (let i = 0; i < n; i++) {
+        new DataView(ticket.buffer).setUint32(0, i, true);
+        const hash = prefix.clone().update(ticket).digest();
+        if (!rank || compareBytes(hash, rank) < 0) rank = hash;
+      }
+      return { identity, rank: rank! };
+    })
+    .sort((a, b) => compareBytes(a.rank, b.rank))
+    .slice(0, NAMED_MINERS)
+    .map((m) => m.identity);
+  const share = Math.floor(MAX_NAMED_ESCROWS / Math.max(1, identities.length));
+  const escrowsHex = identities.flatMap((identity) =>
+    providers
+      .filter((p) => p.identity === identity && p.blocks)
+      .sort((a, b) => b.blocks! - a.blocks! || (a.escrow_pubkey < b.escrow_pubkey ? -1 : 1))
+      .slice(0, share)
+      .map((p) => p.escrow_pubkey)
+  );
+  return { identities, escrowsHex };
+}
+
 // ── Root key ──────────────────────────────────────────────────────────────────
 
 /** Key schedule of a request (keryx-node `private.rs`); not on the wire. */
-export type KeySchedule = 1 | 2;
+export type KeySchedule = 1 | 2 | 3;
 
 /**
  * Secret of a request, derived from the wallet key and the cohort seed (the first input's
- * outpoint, spent once): the seed of key schedule 2, or the root key of schedule 1.
+ * outpoint, spent once): the seed of key schedules 2 and 3, or the root key of schedule 1.
  * Re-derivable later from the seed phrase and the on-chain request alone.
  */
 export function deriveRequestSecret(privateKeyHex: string, seed: Uint8Array): Uint8Array {
@@ -266,21 +347,27 @@ export function deriveRequestSecret(privateKeyHex: string, seed: Uint8Array): Ui
 }
 
 function scheduleSalt(schedule: KeySchedule): Uint8Array {
-  return schedule === 2 ? KDF_SALT_V2 : KDF_SALT_V1;
+  return schedule === 1 ? KDF_SALT_V1 : KDF_SALT_V2;
 }
 
 function rootKeyOf(secret: Uint8Array, schedule: KeySchedule): Uint8Array {
-  return schedule === 2 ? hkdf32(KDF_SALT_V2, secret, INFO_ROOT) : secret;
+  if (schedule === 1) return secret;
+  return hkdf32(KDF_SALT_V2, schedule === 2 ? secret : keyPoint(secret), INFO_ROOT);
 }
 
-/** Schedule 2's ephemeral secret: the first valid scalar of `HKDF(seed, "ephemeral" ‖ ctr)`. */
-function ephemeralSecretV2(seed: Uint8Array): Uint8Array {
+/** The first valid scalar of `HKDF(seed, info ‖ ctr)`. */
+function seedScalar(seed: Uint8Array, info: Uint8Array): Uint8Array {
   for (let ctr = 0; ctr <= 255; ctr++) {
-    const k = hkdf32(KDF_SALT_V2, seed, INFO_EPHEMERAL, new Uint8Array([ctr]));
+    const k = hkdf32(KDF_SALT_V2, seed, info, new Uint8Array([ctr]));
     if (secp256k1.utils.isValidSecretKey(k)) return k;
   }
-  throw new Error("no valid ephemeral scalar");
+  throw new Error("no valid scalar");
 }
+
+const ephemeralSecretV2 = (seed: Uint8Array) => seedScalar(seed, INFO_EPHEMERAL);
+
+/** The key point a keyless request commits to (schedule 3). */
+const keyPoint = (seed: Uint8Array) => secp256k1.getPublicKey(seedScalar(seed, INFO_KEY_POINT), true);
 
 /** libsecp ECDH with the BIP-340 even-Y lift of an x-only key: SHA-256 of the compressed point. */
 function ecdh(secret: Uint8Array, xOnly: Uint8Array): Uint8Array {
@@ -317,9 +404,73 @@ export function sealRequest(args: SealRequestArgs): string {
  */
 export function sealRequestInParts(args: SealRequestArgs & { promptTokens: number }): { payloadHex: string; parts: Uint8Array[] } {
   const { payload, sealed } = sealEnvelope(args, true);
+  return { payloadHex: bytesToHex(payload), parts: sliceParts(sealed) };
+}
+
+/** Ciphertext as a request sent in parts lists it: `sealed_len ‖ SHA-256 of every part`. */
+function partList(ciphertext: Uint8Array): Uint8Array {
+  const len = new Uint8Array(4);
+  new DataView(len.buffer).setUint32(0, ciphertext.length, true);
+  return concat(len, ...sliceParts(ciphertext).map((part) => sha256(part)));
+}
+
+function sliceParts(sealed: Uint8Array): Uint8Array[] {
   const parts: Uint8Array[] = [];
   for (let at = 0; at < sealed.length; at += PROMPT_PART_LEN) parts.push(sealed.slice(at, at + PROMPT_PART_LEN));
-  return { payloadHex: bytesToHex(payload), parts };
+  return parts;
+}
+
+/**
+ * Ignition: seals a prompt without recipients. Its key goes to the drawn miners afterwards (see
+ * `releaseKeyPayloadHex`). `seed` is the cohort seed of the first input; over `maxInline` bytes the
+ * prompt is sent in parts. The miners of `namedHex` get the key from the request itself, when it fits.
+ */
+export function sealRequestKeyless(
+  args: Omit<SealRequestArgs, "recipientsHex" | "schedule"> & { promptTokens: number; seed: Uint8Array; maxInline: number; namedHex?: string[] }
+): { payloadHex: string; parts: Uint8Array[]; named: boolean } {
+  if (args.secret.length !== ROOT_KEY_LEN) throw new Error("request secret must be 32 bytes");
+  if (args.seed.length !== 36) throw new Error("request seed must be 36 bytes");
+  if (!Number.isInteger(args.promptTokens) || args.promptTokens < 1 || args.promptTokens > 0xffff_ffff) {
+    throw new Error("prompt token bound out of range");
+  }
+  const prompt = typeof args.prompt === "string" ? utf8(args.prompt) : args.prompt;
+  if (prompt.length > MAX_PROMPT_PARTS * PROMPT_PART_LEN - TAG_LEN) throw new Error(`prompt of ${prompt.length} bytes does not fit`);
+  const inParts = prompt.length > args.maxInline;
+  const escrows = sortedUniqueKeys(args.namedHex ?? []);
+  const named = escrows.length > 0 && prompt.length + firstReleaseLen(escrows.length) <= args.maxInline;
+
+  const header = requestHeaderBytes(args.modelIdHex, args.maxTokens, args.inferenceRewardSompi, args.priorityFeeSompi);
+  const nonce = randomBytes(NONCE_LEN);
+  const e = ephemeralSecretV2(args.secret);
+  const commitment = keyCommitment(keyPoint(args.secret), e);
+  const responseKey = secp256k1.getPublicKey(seedScalar(args.secret, INFO_RESPONSE_EPHEMERAL), true);
+  const ownerProof = proveOwner(e, commitment, concat(header, nonce, responseKey, args.seed));
+  const envelopeHeader = concat(
+    PRIVATE_MAGIC,
+    new Uint8Array([named ? PRIVATE_VERSION_NAMED : inParts ? PRIVATE_VERSION_KEYLESS_SPLIT : PRIVATE_VERSION_KEYLESS]),
+    secp256k1.getPublicKey(e, true),
+    nonce,
+    responseKey,
+    commitment,
+    ownerProof,
+    named ? firstRelease(keyPoint(args.secret), e, ownerProof, escrows) : new Uint8Array(0)
+  );
+  const promptKey = hkdf32(KDF_SALT_V2, rootKeyOf(args.secret, 3), INFO_PROMPT);
+  const ciphertext = chacha20poly1305(promptKey, nonce, concat(header, envelopeHeader)).encrypt(prompt);
+  const bound = new Uint8Array(4);
+  new DataView(bound.buffer).setUint32(0, args.promptTokens, true);
+  return {
+    payloadHex: bytesToHex(concat(header, envelopeHeader, bound, inParts ? partList(ciphertext) : ciphertext)),
+    parts: inParts ? sliceParts(ciphertext) : [],
+    named,
+  };
+}
+
+/** Payload of the AiRequestPart that gives the key of a keyless request to the miners drawn in `round`. */
+export function releaseKeyPayloadHex(secret: Uint8Array, requestTxidHex: string, round: number, escrowsHex: string[]): string {
+  return bytesToHex(
+    keyReleasePayload(keyPoint(secret), ephemeralSecretV2(secret), hexToBytes(requestTxidHex), round, sortedUniqueKeys(escrowsHex))
+  );
 }
 
 /** Payload of the AiRequestPart carrying part `index` of request `requestTxidHex`. */
@@ -373,20 +524,17 @@ function sealEnvelope(args: SealRequestArgs, inParts: boolean): { payload: Uint8
   const bound = new Uint8Array(sized ? 4 : 0);
   if (sized) new DataView(bound.buffer).setUint32(0, args.promptTokens!, true);
   if (!inParts) return { payload: concat(header, envelopeHeader, bound, ciphertext), sealed: new Uint8Array(0) };
-  const list = new Uint8Array(4);
-  new DataView(list.buffer).setUint32(0, ciphertext.length, true);
-  const hashes: Uint8Array[] = [];
-  for (let at = 0; at < ciphertext.length; at += PROMPT_PART_LEN) hashes.push(sha256(ciphertext.subarray(at, at + PROMPT_PART_LEN)));
-  return { payload: concat(header, envelopeHeader, bound, list, ...hashes), sealed: ciphertext };
+  return { payload: concat(header, envelopeHeader, bound, partList(ciphertext)), sealed: ciphertext };
 }
 
-/** Runs `open` under schedule 2 then 1; the AEAD tag tells which one sealed the request. */
-function underEitherSchedule<T>(open: (schedule: KeySchedule) => T): T {
-  try {
-    return open(2);
-  } catch {
-    return open(1);
+/** Runs `open` under each schedule; the AEAD tag tells which one sealed the request. */
+function underAnySchedule<T>(open: (schedule: KeySchedule) => T): T {
+  for (const schedule of [3, 2] as const) {
+    try {
+      return open(schedule);
+    } catch { /* not this one */ }
   }
+  return open(1);
 }
 
 /** Requester side: reads back the prompt of one of its own sealed requests from its payload. */
@@ -401,14 +549,15 @@ export function openOwnPromptBytes(secret: Uint8Array, payload: Uint8Array): Uin
     throw new Error("not a private-inference envelope");
   }
   const version = prompt[4];
-  if (version === PRIVATE_VERSION_SPLIT) throw new Error("the prompt of this request is sent in parts");
-  if (version !== PRIVATE_VERSION && version !== PRIVATE_VERSION_SIZED) throw new Error("unsupported envelope version");
+  if (version === PRIVATE_VERSION_SPLIT || version === PRIVATE_VERSION_KEYLESS_SPLIT) throw new Error("the prompt of this request is sent in parts");
+  const keyless = isKeylessEnvelope(prompt);
+  if (version !== PRIVATE_VERSION && version !== PRIVATE_VERSION_SIZED && !keyless) throw new Error("unsupported envelope version");
   const nonce = prompt.subarray(38, 50);
-  const headerLen = REQUEST_ENVELOPE_HEADER_LEN + prompt[50] * RECIPIENT_ENTRY_LEN;
-  const cipherAt = headerLen + (version === PRIVATE_VERSION_SIZED ? 4 : 0);
+  const headerLen = keyless ? keylessHeaderLen(prompt) : REQUEST_ENVELOPE_HEADER_LEN + prompt[50] * RECIPIENT_ENTRY_LEN;
+  const cipherAt = headerLen + (version === PRIVATE_VERSION ? 0 : 4);
   if (prompt.length < cipherAt + TAG_LEN) throw new Error("truncated envelope");
   const aad = concat(payload.subarray(0, AI_REQUEST_HEADER_LEN), prompt.subarray(0, headerLen));
-  const plain = underEitherSchedule((schedule) => {
+  const plain = underAnySchedule((schedule) => {
     const promptKey = hkdf32(scheduleSalt(schedule), rootKeyOf(secret, schedule), INFO_PROMPT);
     return chacha20poly1305(promptKey, nonce, aad).decrypt(prompt.subarray(cipherAt));
   });
@@ -449,12 +598,17 @@ function openResponsePlain(secret: Uint8Array, requestIdHex: string, responderEs
   const responder = hexToBytes(responderEscrowHex);
   const nonce = body.subarray(5, RESPONSE_ENVELOPE_HEADER_LEN);
   const aad = concat(hexToBytes(requestIdHex), responder);
-  const plain = underEitherSchedule((schedule) => {
+  const plain = underAnySchedule((schedule) => {
     const rootKey = rootKeyOf(secret, schedule);
     const key =
-      schedule === 2
-        ? hkdf32(KDF_SALT_V2, concat(ecdh(ephemeralSecretV2(secret), responder), rootKey), INFO_RESPONSE, responder)
-        : hkdf32(KDF_SALT_V1, rootKey, INFO_RESPONSE, responder);
+      schedule === 1
+        ? hkdf32(KDF_SALT_V1, rootKey, INFO_RESPONSE, responder)
+        : hkdf32(
+            KDF_SALT_V2,
+            concat(ecdh(seedScalar(secret, schedule === 2 ? INFO_EPHEMERAL : INFO_RESPONSE_EPHEMERAL), responder), rootKey),
+            INFO_RESPONSE,
+            responder
+          );
     return chacha20poly1305(key, nonce, aad).decrypt(body.subarray(RESPONSE_ENVELOPE_HEADER_LEN));
   });
   return plain;

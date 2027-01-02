@@ -114,7 +114,17 @@ export const LINEUP_H18: readonly TierModel[] = [
 ];
 
 /** H19 gate, per network. Mirrors the node `H19_ACTIVATION_DAA`. */
-export const H19_ACTIVATION_DAA: number | null = IS_TESTNET ? 3_000 : 189_350_000;
+export const H19_ACTIVATION_DAA: number | null = IS_TESTNET ? 1 : 189_350_000;
+
+/** Ignition gate, per network; null = not scheduled. Mirrors the node `ignition_activation` and `key_release_activation`. */
+export const IGNITION_ACTIVATION_DAA: number | null = IS_TESTNET ? 3_000 : null;
+/** Fee of a request from Ignition, in sompi (node `INFERENCE_FEE_MIN_IGNITION`). */
+const REQUEST_FEE_IGNITION = 300_000;
+
+/** Whether Ignition is live at `daa`. Unknown height = not live. */
+export function isIgnitionActive(daa: number | null | undefined): boolean {
+  return IGNITION_ACTIVATION_DAA !== null && daa != null && daa >= IGNITION_ACTIVATION_DAA;
+}
 
 /** Prompt tokens an H19 request pays for, at least. */
 export const PRICE_MIN_TOKENS_H19 = 1_000;
@@ -141,13 +151,15 @@ export function announcedTokens(model: TierModel, tokens: number, maxTokens: num
 /**
  * `(reward, fee)` in sompi of an H19 request to `model` whose prompt takes `sealedLen` bytes and
  * announces `promptTokens`, for `maxTokens` of answer at `rate` (node `inference_price_h19`): nine tenths reward, one tenth fee.
+ * `inFull`, from Ignition: the whole price is the reward, the flat network fee comes on top.
  */
-export function requestPriceH19(model: TierModel, sealedLen: number, promptTokens: number, maxTokens: number, rate: number): { reward: number; fee: number } {
+export function requestPriceH19(model: TierModel, sealedLen: number, promptTokens: number, maxTokens: number, rate: number, inFull = false): { reward: number; fee: number } {
   if (model.usdPerKtok === undefined) throw new Error(`${model.model} has no H19 price`);
   const prompt = Math.max(promptTokens, Math.ceil(sealedLen / PRICE_BYTES_PER_TOKEN_H19), PRICE_MIN_TOKENS_H19);
   const units = BigInt(prompt) + BigInt(maxTokens) * BigInt(ANSWER_PRICE_FACTOR_H19);
   const divisor = BigInt(Math.max(1, rate));
   const price = (BigInt(model.usdPerKtok) * units * (RATE_UNITS_PER_USD / 1_000n) + divisor - 1n) / divisor;
+  if (inFull) return { reward: Number(price), fee: REQUEST_FEE_IGNITION };
   const fee = (price + 9n) / 10n;
   return { reward: Number(price - fee), fee: Number(fee) };
 }
@@ -208,9 +220,77 @@ export function isH18Active(daa: number | null | undefined): boolean {
   return H18_ACTIVATION_DAA !== null && daa != null && daa >= H18_ACTIVATION_DAA;
 }
 
+/** Tier rewards and models published on chain (API `/reward-grids`). */
+export interface PublishedGrids {
+  active: boolean;
+  tier_bps: number[];
+  next_tiers_daa: number;
+  next_tier_bps: number[];
+  /** Oldest first, each in force from `from_daa`. */
+  models: { tier: number; from_daa: number; name: string; model_id: string; payload: string }[];
+}
+
+let published: PublishedGrids | null = null;
+let publishedKey = "";
+const publishedLineups = new Map<string, readonly TierModel[]>();
+
+/** Installs what the chain publishes; `lineupAt` follows it from Ignition. */
+export function setPublishedGrids(grids: PublishedGrids): void {
+  const key = JSON.stringify([grids.active, grids.tier_bps, grids.next_tiers_daa, grids.next_tier_bps, grids.models.map((m) => [m.from_daa, m.payload])]);
+  if (key === publishedKey) return;
+  published = grids;
+  publishedKey = key;
+  publishedLineups.clear();
+}
+
+/** Offsets in a model publication payload (node `PublishedModel::encode`). */
+const PAYLOAD_PRICE = 83;
+const PAYLOAD_MIN_VRAM = 1_280;
+const PAYLOAD_DECISION = 1_316;
+
+/** The tier entry of a published model, over the one it replaces. */
+function publishedTier(m: PublishedGrids["models"][number], replaced: TierModel): TierModel {
+  const bytes = Uint8Array.from(m.payload.match(/../g) ?? [], (h) => parseInt(h, 16));
+  const view = new DataView(bytes.buffer);
+  const usdPerKtok = Number(view.getBigUint64(PAYLOAD_PRICE, true));
+  const decision = view.getUint16(PAYLOAD_DECISION, true) !== 0;
+  const known = ALL_MODELS.find((k) => k.id === m.model_id);
+  const label = known ?? {
+    model: m.name, title: m.name.replace(/-/g, " "), quant: "", name: m.name.toLowerCase(), id: m.model_id,
+    tag: decision ? "decision model" : "open model",
+    blurb: "Published on chain.",
+  };
+  return {
+    ...replaced, model: label.model, title: label.title, quant: label.quant, name: label.name, id: label.id, tag: label.tag, blurb: label.blurb,
+    vram: Math.round(view.getUint32(PAYLOAD_MIN_VRAM, true) / 1_000), decision, usdPerKtok, minKrx: referenceKrx(usdPerKtok),
+  };
+}
+
+/** The H19 lineup with what the chain publishes for `daa`. The same array until something changes. */
+function publishedLineup(grids: PublishedGrids, daa: number): readonly TierModel[] {
+  const rewards = grids.next_tiers_daa > 0 && daa >= grids.next_tiers_daa ? grids.next_tier_bps : grids.tier_bps;
+  const models = LINEUP_H19.map((t) => grids.models.filter((m) => m.tier === t.tier && m.from_daa <= daa).pop());
+  const key = JSON.stringify([rewards, models.map((m) => m?.from_daa ?? 0)]);
+  let lineup = publishedLineups.get(key);
+  if (!lineup) {
+    lineup = LINEUP_H19.map((t, i) => {
+      const m = models[i];
+      return { ...(m ? publishedTier(m, t) : t), reward: rewards[i] !== undefined ? rewards[i] / 100 : t.reward };
+    });
+    publishedLineups.set(key, lineup);
+  }
+  return lineup;
+}
+
 /** The lineup mined and served at `daa`. */
 export function lineupAt(daa: number | null | undefined): readonly TierModel[] {
+  if (published?.active && daa != null && isIgnitionActive(daa)) return publishedLineup(published, daa);
   return isH19Active(daa) ? LINEUP_H19 : isH18Active(daa) ? LINEUP_H18 : LINEUP_H17;
+}
+
+/** Display name of a model the API reports as `name`. */
+export function modelLabel(name: string): string {
+  return ALL_MODELS.find((m) => m.name === name)?.model ?? published?.models.find((m) => m.name.toLowerCase() === name)?.name ?? name;
 }
 
 /** Every model of every era, for labelling past requests. */

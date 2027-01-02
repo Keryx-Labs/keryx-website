@@ -14,11 +14,13 @@ import {
   deriveRequestSecret,
   hexToBytes,
   inflateAnswer,
+  isKeylessEnvelope,
+  namedEscrows,
   openOwnPromptBytes,
   openResponseInflated,
   parseAiResponse,
 } from "@/lib/privateInference";
-import { ALL_MODELS } from "@/lib/lineup";
+import { ALL_MODELS, IGNITION_ACTIVATION_DAA } from "@/lib/lineup";
 import {
   decisionAnswerText,
   decisionRequestText,
@@ -58,7 +60,7 @@ interface ParsedRequest {
   maxTokens: number;
   rewardSompi: number;
   feeSompi: number;
-  /** Escrow keys the prompt is sealed to; null for a public prompt. */
+  /** Escrow keys the prompt is sealed to, none for a keyless one; null for a public prompt. */
   recipients: string[] | null;
   /** The sealed prompt travels in separate transactions. */
   inParts: boolean;
@@ -73,9 +75,9 @@ function parseRequest(payload: Uint8Array): ParsedRequest | null {
     prompt.length >= ENVELOPE_HEADER_LEN && bytesToHex(prompt.subarray(0, 4)) === "004b5850";
   let recipients: string[] | null = null;
   if (sealed) {
-    const n = prompt[ENVELOPE_HEADER_LEN - 1];
+    const n = isKeylessEnvelope(prompt) ? 0 : prompt[ENVELOPE_HEADER_LEN - 1];
     if (prompt.length < ENVELOPE_HEADER_LEN + n * RECIPIENT_ENTRY_LEN) return null;
-    recipients = Array.from({ length: n }, (_, i) => {
+    recipients = isKeylessEnvelope(prompt) ? namedEscrows(prompt) : Array.from({ length: n }, (_, i) => {
       const at = ENVELOPE_HEADER_LEN + i * RECIPIENT_ENTRY_LEN;
       return bytesToHex(prompt.subarray(at, at + 32));
     });
@@ -102,8 +104,8 @@ function answerText(bytes: Uint8Array, decision: DecisionRequest | null): string
 /** Request secrets to try: the pasted one, then the wallet's. */
 function candidateSecrets(pastedKey: string, privateKey: string | null, tx: Transaction | null): Uint8Array[] {
   const keys: Uint8Array[] = [];
-  // keryx-cli prefixes the key with 02 under key schedule 2.
-  const pasted = pastedKey.replace(/^02(?=[0-9a-fA-F]{64}$)/, "");
+  // keryx-cli prefixes the key with its schedule, 02 or 03.
+  const pasted = pastedKey.replace(/^0[23](?=[0-9a-fA-F]{64}$)/, "");
   if (/^[0-9a-fA-F]{64}$/.test(pasted)) keys.push(hexToBytes(pasted));
   const first = tx?.inputs?.[0];
   if (privateKey && first) {
@@ -141,7 +143,24 @@ function TextBlock({ title, text }: { title: string; text: string }) {
   );
 }
 
-const Model = ({ id }: { id: string }) => <>{MODEL_NAMES[id] ?? id}</>;
+/** Name of a model, read from the chain's publications when the site does not know it. */
+function Model({ id }: { id: string }) {
+  const [published, setPublished] = useState<string | null>(null);
+  useEffect(() => {
+    if (MODEL_NAMES[id] || IGNITION_ACTIVATION_DAA === null) return;
+    let cancelled = false;
+    api.rewardGrids().then(
+      (grids) => {
+        if (!cancelled) setPublished(grids.models.find((m) => m.model_id === id)?.name ?? null);
+      },
+      () => {},
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [id]);
+  return <>{MODEL_NAMES[id] ?? published ?? id}</>;
+}
 
 /** Where the key comes from: the unlocked wallet, or a key printed by keryx-cli. */
 function KeyControls({ pasted, setPasted }: { pasted: string; setPasted: (v: string) => void }) {
@@ -302,12 +321,16 @@ function RequestPanel({ tx }: { tx: Transaction }) {
       <Row label="Priority fee">{sompiToKrx(request.feeSompi)} KRX, burned</Row>
       {request.recipients && (
         <Row label="Sealed to">
-          <details>
-            <summary>{plural(request.recipients.length, "miner")} of the model</summary>
-            {request.recipients.map((key) => (
-              <div key={key}>{key}</div>
-            ))}
-          </details>
+          {request.recipients.length === 0 ? (
+            "The miners drawn to answer it, who get the key after the draw"
+          ) : (
+            <details>
+              <summary>{plural(request.recipients.length, "miner")} of the model</summary>
+              {request.recipients.map((key) => (
+                <div key={key}>{key}</div>
+              ))}
+            </details>
+          )}
         </Row>
       )}
       <Row label="Status">
